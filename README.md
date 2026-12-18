@@ -1,5 +1,9 @@
 # Orbit · personal planner
 
+[![Download Android APK](https://img.shields.io/badge/Download-Android%20APK-a3e635?style=for-the-badge)](https://github.com/HashirSohail1999/orbit/actions/workflows/android.yml)
+
+Open the latest successful run, download **Orbit-Personal-debug** under **Artifacts**, and unzip it to get `app-debug.apk`. Artifacts expire after 7 days. If there’s no recent build, select **Run workflow**.
+
 **Start here after extracting the ZIP.** Open the folder containing this README, package.json and netlify.toml in VS Code. This is one project for a single owner. The web app, Android companion, API, tests and deployment configuration belong in the same private Git repository.
 
 ## 1. Start on Windows
