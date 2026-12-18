@@ -313,7 +313,7 @@ function agendaRow(t, d) {
   return `<div class="row ${yes ? "finished" : ""}" style="--ink:${col(t, d)}"><button class="tick" aria-label="Toggle completion of ${esc(title)}" aria-pressed="${yes}" onclick="toggle(${i})"><i>${yes ? "✓" : ""}</i></button><button class="info" onclick="edit(${i},true)" title="${esc(t.name)}"><strong>${esc(title)}</strong><span>${info.map(esc).join(" · ")}</span></button><div class="marks">${t.p < 4 ? '<em style="color:' + colors[t.p] + '">P' + t.p + "</em>" : ""}${t.r ? '<span title="' + esc(repeat + (t.until ? " through " + t.until : "")) + '" aria-label="' + esc(repeat) + '">' + lineIcon("M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3") + "</span>" : ""}</div></div>`;
 }
 // Assign stable columns to each connected group of overlapping time intervals.
-function columns(list) {
+function columns(list, minMinutes = 0) {
   const result = [];
   let end = -1,
     lanes = [],
@@ -328,8 +328,8 @@ function columns(list) {
     if (t.start >= end) flush();
     let j = lanes.findIndex((x) => x <= t.start);
     if (j < 0) j = lanes.length;
-    lanes[j] = t.end;
-    end = Math.max(t.end, end);
+    lanes[j] = Math.max(t.end, t.start + minMinutes);
+    end = Math.max(lanes[j], end);
     let item = { t, j };
     group.push(item);
     result.push(item);
@@ -341,10 +341,12 @@ function grid(d, m) {
   const a = mon(m ? d.slice(0, 8) + "01" : d),
     days = Array.from({ length: m ? 42 : 7 }, (_, i) => plus(a, i)),
     lists = days.map(items);
+  // Allow a single legible line for short events without covering adjacent labels.
+  const minMinutes = !m && inWindow("(max-width:760px)") ? 30 : 0;
   const all = lists.flat(),
     timed = all.filter((t) => t.start >= 0),
     lo = Math.min(7, ...timed.map((t) => Math.floor(t.start / 60))),
-    hi = Math.max(21, ...timed.map((t) => Math.ceil(t.end / 60)));
+    hi = Math.max(21, ...timed.map((t) => Math.ceil(Math.max(t.end, t.start + minMinutes) / 60)));
   const pos = (x) => (100 * (x / 60 - lo)) / (hi - lo),
     head = m
       ? fmt(d, { month: "long", year: "numeric" })
@@ -413,7 +415,7 @@ function grid(d, m) {
       continue;
     }
     s += `<div class="lane${cls}" ${pick(day)}>`;
-    const blocks = columns(list);
+    const blocks = columns(list, minMinutes);
     for (const { t, j, total } of blocks) {
       const height = pos(t.end) - pos(t.start),
         w = 100 / total,
@@ -429,7 +431,7 @@ function grid(d, m) {
       const limit = next
         ? pos(next.t.start) - pos(t.start)
         : 100 - pos(t.start);
-      s += `<button class="block ${dur < 40 ? "brief" : dur < 75 ? "shortBlock" : ""} ${done.has(key(t, day)) ? "finished" : ""}" title="${esc(t.name)} · ${time}" aria-label="${esc(t.name)} ${time}" onclick="event.stopPropagation();date='${day}';render();edit(${tasks.indexOf(t)},true,date)" style="--ink:${col(t, day)};top:${pos(t.start)}%;--compact:min(${limit}%,max(6px,${height}%));height:min(${limit}%,max(24px,${height}%));width:calc(${w}% - 5px);left:calc(${j * w}% + 2.5px)"><strong>${esc(title)}</strong>${dur >= 40 ? "<time>" + time + "</time>" : ""}${room ? "<small>" + esc(room) + "</small>" : ""}</button>`;
+      s += `<button class="block ${dur < 40 ? "brief" : dur < 75 ? "shortBlock" : ""} ${done.has(key(t, day)) ? "finished" : ""}" title="${esc(t.name)} · ${time}" aria-label="${esc(t.name)} ${time}" onclick="event.stopPropagation();date='${day}';render();edit(${tasks.indexOf(t)},true,date)" style="--ink:${col(t, day)};top:${pos(t.start)}%;--compact:min(${limit}%,max(17px,${height}%));height:min(${limit}%,max(24px,${height}%));width:calc(${w}% - 5px);left:calc(${j * w}% + 2.5px)"><strong>${esc(title)}</strong>${dur >= 40 ? "<time>" + time + "</time>" : ""}${room ? "<small>" + esc(room) + "</small>" : ""}</button>`;
     }
     if (day === now) {
       const n = new Date(),

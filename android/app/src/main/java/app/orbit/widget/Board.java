@@ -52,7 +52,7 @@ public class Board extends AppWidgetProvider {
     LocalDate a = first(d, false), b = a.plusDays(6);
     return month
         ? fmt(d, "MMM yyyy")
-        : fmt(a, a.getMonth() == b.getMonth() ? "d" : "MMM d") + "–" + fmt(b, "d MMM");
+        : fmt(a, a.getMonth() == b.getMonth() ? "d" : "d MMM") + "–" + fmt(b, "d MMM");
   }
 
   static class Art {
@@ -186,7 +186,9 @@ public class Board extends AppWidgetProvider {
   public void onReceive(Context c, Intent i) {
     if ("orbit.refresh".equals(i.getAction()) || "orbit.tick".equals(i.getAction())) {
       if ("orbit.tick".equals(i.getAction())) {
-        new Store(c).toggle(i.getStringExtra("task"), LocalDate.parse(i.getStringExtra("date")));
+        if (i.getStringExtra("task")==null || i.getStringExtra("date")==null) return;
+        if (!i.hasExtra("desired")) { refresh(c); return; }
+        new Store(c).complete(i.getStringExtra("task"), LocalDate.parse(i.getStringExtra("date")),i.getBooleanExtra("desired",false));
         refresh(c);
         Alerts.schedule(c);
       }
@@ -198,110 +200,88 @@ public class Board extends AppWidgetProvider {
     else super.onReceive(c, i);
   }
 
-  void render(Context c, AppWidgetManager m, int id, int op) {
-    Store db = new Store(c);
-    String key = "widget" + id;
-    int view = db.p.getInt(key, 1);
-    int offset = db.p.getInt(key + "o", 0);
-    if (op == 3) {
-      view = (view + 1) % 3;
-      offset = 0;
-    } else if (op == 4) offset = 0;
-    else offset += op;
-    db.p.edit().putInt(key, view).putInt(key + "o", offset).apply();
-    boolean month = view == 2;
-    LocalDate now = LocalDate.now(),
-        d =
-            month
-                ? now.plusMonths(offset)
-                : view == 0 ? now.plusDays(offset) : now.plusWeeks(offset);
-    RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.board);
-    v.setTextViewText(R.id.title, view == 0 ? fmt(d, "EEE d MMM") : label(d, month));
-    v.setTextViewText(R.id.mode, month ? "Day" : view == 0 ? "Week" : "Month");
-    int[] ids = {R.id.prev, R.id.next, R.id.mode, R.id.title, R.id.grid, R.id.add},
-        actions = {-1, 1, 3, 4};
-    for (int n = 0; n < 6; n++) {
-      int flags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
-      PendingIntent pi =
-          n < 4
-              ? PendingIntent.getBroadcast(
-                  c,
-                  id * 10 + n,
-                  new Intent(c, Board.class)
-                      .setAction("orbit.widget")
-                      .putExtra("id", id)
-                      .putExtra("op", actions[n]),
-                  flags)
-              : PendingIntent.getActivity(
-                  c,
-                  id * 10 + n,
-                  new Intent(c, Main.class)
-                      .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                      .putExtra("date", d.toString())
-                      .putExtra("mode", view)
-                      .putExtra("add", n == 5),
-                  flags);
-      v.setOnClickPendingIntent(ids[n], pi);
+  static LocalDate selected(LocalDate today,int mode,int offset){
+    return mode==0?today.plusDays(offset):mode==1?today.plusWeeks(offset):today.plusMonths(offset);
+  }
+  public void onDeleted(Context c,int[] ids){
+    SharedPreferences.Editor e=c.getSharedPreferences("widget",0).edit();
+    for(int id:ids) for(String suffix:new String[]{"","o","b","g","base"}) e.remove("agenda"+id+suffix);
+    e.apply();
+  }
+  void render(Context c,AppWidgetManager m,int id,int op){
+    if(id<=0)return;
+    SharedPreferences p=c.getSharedPreferences("widget",0);
+    String key="agenda"+id;
+    Navigation nav=new Navigation(p,key,LocalDate.now());
+    if(op!=0) { nav.move(op); nav.save(p,key); }
+    int mode=nav.mode;
+    boolean bubbles=nav.bubbles,chart=mode!=0&&nav.grid;
+    LocalDate d=nav.date;
+    boolean legacy=false;
+    RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.board);
+    v.setTextViewText(R.id.title,(mode==0?(d.equals(nav.today)?"Today":"Day"):mode==1?"Week":"Month")+"  ▾");
+    v.setTextViewText(R.id.date,mode==0?fmt(d,"EEE, d MMM"):label(d,mode==2));
+    v.setViewVisibility(R.id.gridmode,mode==0?8:0);
+    v.setViewVisibility(R.id.bubbles,chart?8:0);
+    v.setImageViewResource(R.id.gridmode,chart?R.drawable.rows:R.drawable.calendargrid);
+    v.setImageViewResource(R.id.bubbles,bubbles?R.drawable.chipson:R.drawable.chipsoff);
+    v.setViewVisibility(R.id.grid,chart?0:8);
+    v.setViewVisibility(R.id.list,chart?8:0);
+    int flags=PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE;
+    int[] controls={R.id.prev,R.id.next,R.id.title,R.id.date,R.id.bubbles,R.id.gridmode};
+    int[] ops={-1,1,3,4,5,6};
+    for(int n=0;n<controls.length;n++){
+      Intent it=new Intent(c,Board.class).setAction("orbit.widget").setData(android.net.Uri.parse("orbit://control/"+id+"/"+ops[n])).putExtra("id",id).putExtra("op",ops[n]);
+      v.setOnClickPendingIntent(controls[n],PendingIntent.getBroadcast(c,id*10+n,it,flags));
     }
-    android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
-    int w = Math.min(840, (int) Math.sqrt(dm.widthPixels * (double) dm.heightPixels));
-    int flags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
-    v.setViewVisibility(R.id.grid, view == 0 ? 8 : 0);
-    v.setViewVisibility(R.id.list, view == 0 ? 0 : 8);
-    if (view != 0) v.setImageViewBitmap(R.id.grid, new Art().draw(db, d, month, w, w * 6 / 7));
-    else {
-      int[] rows = {R.id.t0, R.id.t1, R.id.t2, R.id.t3, R.id.t4};
-      ArrayList<Task> tasks = db.day(d);
-      for (int n = 0; n < rows.length; n++) {
-        int row = rows[n];
-        if (n >= tasks.size() || n == 4 && tasks.size() > 5) {
-          v.setTextViewText(
-              row,
-              n == 0
-                  ? "No plans · Tap to open"
-                  : n == 4 && tasks.size() > 5 ? "+" + (tasks.size() - 4) + " more →" : "");
-          v.setOnClickPendingIntent(
-              row,
-              PendingIntent.getActivity(
-                  c,
-                  id * 10 + 4,
-                  new Intent(c, Main.class).putExtra("mode", 0).putExtra("date", d.toString()),
-                  flags));
-        } else {
-          Task t = tasks.get(n);
-          boolean done = db.done(t, d);
-          v.setTextViewText(
-              row,
-              (done ? "✓   " : "○   ")
-                  + (t.start < 0
-                      ? "All day"
-                      : Task.clock(t.start) + "–" + Task.clock(t.start + t.mins))
-                  + "   "
-                  + t.name);
-          v.setTextColor(row, done ? muted : color(t));
-          Intent it =
-              new Intent(c, Board.class)
-                  .setAction("orbit.tick")
-                  .putExtra("task", t.id)
-                  .putExtra("date", d.toString());
-          v.setOnClickPendingIntent(row, PendingIntent.getBroadcast(c, id * 10 + n, it, flags));
-        }
+    for(int target:new int[]{R.id.home,R.id.add,R.id.grid}){
+      Intent open=new Intent(c,Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP)
+          .putExtra("mode",mode).putExtra("date",d.toString()).putExtra("add",target==R.id.add);
+      v.setOnClickPendingIntent(target,PendingIntent.getActivity(c,id*10+(target==R.id.add?7:8),open,flags));
+    }
+    if(chart){
+      android.util.DisplayMetrics dm=c.getResources().getDisplayMetrics();
+      int w=Math.min(840,(int)Math.sqrt(dm.widthPixels*(double)dm.heightPixels));
+      v.setImageViewBitmap(R.id.grid,new Art().draw(new Store(c),d,mode==2,w,w*6/7));
+    }else{
+      // Deliver the labels and rows in one update. Keep a streaming adapter for large lists.
+      if(android.os.Build.VERSION.SDK_INT < 31 || !Inline.attach(c,id,v,nav)){
+        legacy=true;
+        Intent service=new Intent(c,Agenda.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id)
+          .setData(android.net.Uri.parse("orbit://agenda/"+id+"/"+mode+"/"+d+"/"+bubbles));
+        v.setRemoteAdapter(R.id.list,service);
       }
+      int mutable=PendingIntent.FLAG_UPDATE_CURRENT;
+      if(android.os.Build.VERSION.SDK_INT>=31)mutable|=PendingIntent.FLAG_MUTABLE;
+      v.setPendingIntentTemplate(R.id.list,PendingIntent.getBroadcast(c,id,
+          new Intent(c,Board.class).setAction("orbit.tick").setData(android.net.Uri.parse("orbit://complete/"+id)),mutable));
+      if(op!=0&&op!=5)v.setScrollPosition(R.id.list,0);
     }
-    long last = db.p.getLong("sync", 0);
-    String message =
-        db.p.getBoolean("error", false)
-            ? "Offline · Open Orbit to reconnect"
-            : last == 0
-                ? "Open Orbit to sign in"
-                : "Updated "
-                    + android.text.format.DateFormat.format("HH:mm", last)
-                    + "   ·   ↻ Refresh";
-    v.setTextViewText(R.id.status, message);
-    v.setOnClickPendingIntent(
-        R.id.status,
-        PendingIntent.getBroadcast(
-            c, id, new Intent(c, Board.class).setAction("orbit.refresh"), flags));
-    m.updateAppWidget(id, v);
+    long last=p.getLong("sync",0);
+    boolean offline=p.getBoolean("error",false);
+    v.setTextViewText(R.id.status,"↻  "+(offline?"Retry":last==0?"Sync":android.text.format.DateFormat.format("HH:mm",last)));
+    v.setTextColor(R.id.status,offline?0xffff897b:muted);
+    v.setOnClickPendingIntent(R.id.status,PendingIntent.getBroadcast(c,id,new Intent(c,Board.class).setAction("orbit.refresh"),flags));
+    m.updateAppWidget(id,v);
+    if(legacy)m.notifyAppWidgetViewDataChanged(id,R.id.list);
+  }
+
+  static final class Inline {
+    static boolean attach(Context c,int id,RemoteViews widget,Navigation nav){
+      Agenda.Rows rows=new Agenda.Rows(c,id);
+      rows.populate(new Store(c),nav);
+      if(rows.getCount()>180)return false;
+      RemoteViews.RemoteCollectionItems.Builder builder=new RemoteViews.RemoteCollectionItems.Builder()
+          .setHasStableIds(false).setViewTypeCount(2);
+      for(int pos=0;pos<rows.getCount();pos++)builder.addItem(pos,rows.getViewAt(pos));
+      RemoteViews.RemoteCollectionItems items=builder.build();
+      android.os.Parcel parcel=android.os.Parcel.obtain();
+      try{
+        items.writeToParcel(parcel,0);
+        if(parcel.dataSize()>320*1024)return false;
+      }finally{ parcel.recycle(); }
+      widget.setRemoteAdapter(R.id.list,items);
+      return true;
+    }
   }
 }

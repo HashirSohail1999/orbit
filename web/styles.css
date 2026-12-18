@@ -1651,28 +1651,9 @@ dialog {
     padding: 2px;
     position: relative;
   }
-  .grid .block,
-  .grid .block.brief {
-    padding: 0;
-    min-height: 0;
-    max-height: 100%;
-    background: color-mix(in srgb, var(--ink) 65%, #14171a);
-    border-radius: 4px;
-    box-shadow: none;
-    pointer-events: none;
-    height: var(--compact) !important;
-  }
-  .block strong,
   .block small,
   .block time {
     display: none;
-  }
-  .grid .cell .chip,
-  .grid .allday .chip {
-    font-size: 0;
-    height: 5px;
-    background: var(--ink);
-    padding: 0;
   }
   .grid .cell small {
     position: absolute;
@@ -2340,16 +2321,68 @@ dialog::backdrop {
   .grid.week {
     grid-template-columns: 28px repeat(7, minmax(0, 1fr));
   }
+  /* Half an hour fits one line. Keep in sync with grid()'s minimum lane span. */
   .grid .lane,
   .grid .hours {
-    height: clamp(246px, 36dvh, 350px);
+    height: calc(var(--n) * 34px);
   }
   .grid .block,
   .grid .block.brief {
-    padding: 0;
+    container-type: size;
+    touch-action: manipulation;
+    height: var(--compact) !important;
+    padding: 1px 2px;
+    min-height: 0;
     box-shadow: none;
-    background: color-mix(in srgb, var(--ink) 69%, #121518);
+    background: color-mix(in srgb, var(--ink) 24%, #121518);
     border-radius: 4px;
+    font-size: clamp(10px, 2.65vw, 12px);
+    line-height: 12px;
+  }
+  .week .block strong,
+  .week .block.brief strong,
+  .week .block.shortBlock strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    white-space: normal;
+    text-wrap: wrap;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+  @container (min-height: 24px) {
+    .week .block strong,
+    .week .block.shortBlock strong {
+      -webkit-line-clamp: 2;
+    }
+  }
+  @container (min-height: 36px) {
+    .week .block strong {
+      -webkit-line-clamp: 3;
+    }
+  }
+  @container (max-width: 22px) {
+    .week .block strong,
+    .week .block.brief strong,
+    .week .block.shortBlock strong {
+      display: block;
+      white-space: nowrap;
+      text-overflow: clip;
+    }
+  }
+  .week .block.finished {
+    opacity: 0.84;
+  }
+  .week .allday {
+    min-width: 0;
+    padding: 2px;
+  }
+  .grid .allday .chip,
+  .grid .cell .chip {
+    font-size: 10px;
+    line-height: 13px;
+    padding: 1px 2px;
+    height: 15px;
+    box-shadow: none;
   }
   .week > .day,
   .weekday {
@@ -2372,7 +2405,7 @@ dialog::backdrop {
     font-size: 8px;
   }
   .grid .cell {
-    height: 58px;
+    height: 80px;
   }
   .agendaHead {
     margin: 20px 0 13px;

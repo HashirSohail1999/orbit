@@ -66,6 +66,7 @@ public class Main extends Activity {
   }
 
   TextView status;
+  boolean loadFailed;
   Handler handler = new Handler(Looper.getMainLooper());
   final Runnable poll =
       new Runnable() {
@@ -105,11 +106,12 @@ public class Main extends Activity {
   }
 
   void refresh() {
+    if (loadFailed || page == null) return;
     status.setText("Refreshing widgets…");
     Sync.run(
         this,
         () -> {
-          if (!isDestroyed()) {
+          if (!isDestroyed() && !loadFailed && page != null) {
             boolean error = getSharedPreferences("widget", 0).getBoolean("error", false);
             status.setText(
                 error ? "Offline or sign in needed  ·  Retry" : "Widgets synced  ·  Refresh");
@@ -124,6 +126,39 @@ public class Main extends Activity {
       setup();
       return;
     }
+    try {
+      openPlanner();
+    } catch (RuntimeException | LinkageError e) {
+      connectionError("Opening planner · " + e.getClass().getSimpleName());
+    }
+  }
+
+  void connectionError(String reason) {
+    if (isFinishing() || isDestroyed()) return;
+    handler.removeCallbacksAndMessages(null);
+    WebView failed = page;
+    page = null;
+    LinearLayout panel = new LinearLayout(this);
+    panel.setOrientation(LinearLayout.VERTICAL);
+    panel.setGravity(Gravity.CENTER);
+    panel.setPadding(48, 64, 48, 64);
+    TextView message = new TextView(this);
+    message.setText("Orbit couldn't open the planner.\n\n" + reason +
+        "\n\nCheck your connection and Android System WebView, then retry.");
+    panel.addView(message);
+    Button retry = new Button(this);
+    retry.setText("Retry");
+    retry.setOnClickListener(v -> recreate());
+    panel.addView(retry);
+    setContentView(panel);
+    if (failed != null) {
+      if (failed.getParent() instanceof ViewGroup)
+        ((ViewGroup) failed.getParent()).removeView(failed);
+      failed.destroy();
+    }
+  }
+
+  void openPlanner() {
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(1);
     root.setOnApplyWindowInsetsListener(
@@ -171,7 +206,7 @@ public class Main extends Activity {
                 && (home + "api/tasks").equals(r.getUrl().toString())) {
               handler.postDelayed(
                   () -> {
-                    if (!isDestroyed() && trusted(page.getUrl())) refresh();
+                    if (!isDestroyed() && page == v && trusted(v.getUrl())) refresh();
                   },
                   1500);
             }
@@ -190,12 +225,25 @@ public class Main extends Activity {
             return true;
           }
 
+          public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+            if (page == v) connectionError("WebView stopped");
+            return true;
+          }
+
+          public void onReceivedError(WebView v, WebResourceRequest request, WebResourceError error) {
+            if (request.isForMainFrame() && v == page) {
+              loadFailed = true;
+              status.setText("Connection failed (" + error.getErrorCode() + ") · Retry");
+              status.setOnClickListener(view -> recreate());
+            }
+          }
+
           public void onPageFinished(WebView v, String url) {
-            if (trusted(url)) {
+            if (page == v && trusted(url)) {
               CookieManager.getInstance().flush();
               handler.postDelayed(
                   () -> {
-                    if (!isDestroyed()) refresh();
+                    if (!isDestroyed() && page == v) refresh();
                   },
                   950);
             }
@@ -207,7 +255,10 @@ public class Main extends Activity {
     u.appendQueryParameter("mode", "" + it.getIntExtra("mode", 1));
     if (it.getBooleanExtra("add", false)) u.appendQueryParameter("add", "1");
     page.loadUrl(u.build().toString());
-    Pull.register(this);
+    if (!Pull.register(this)) {
+      Toast.makeText(this, "Background sync unavailable. Open Orbit to refresh widgets.",
+          Toast.LENGTH_LONG).show();
+    }
     if (!Alerts.prefs(this).contains("alerts")) {
       new AlertDialog.Builder(this)
           .setTitle("Enable task reminders?")

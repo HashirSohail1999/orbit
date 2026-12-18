@@ -16,6 +16,7 @@ class Store {
       JSONArray rows =
           new JSONObject(p.getString("cache", "{\"records\":[]}")).getJSONArray("records");
       for (int n = 0; n < rows.length(); n++) {
+        try {
         JSONObject o = rows.getJSONObject(n);
         String id = o.getString("id");
         if (id.contains("@")) {
@@ -36,13 +37,21 @@ class Store {
         t.mins = o.getInt("end") - t.start;
         t.repeat = Task.rules[o.getInt("r")];
         tasks.add(t);
+        } catch (Exception malformed) { android.util.Log.w("Orbit","Skipped invalid task record"); }
       }
       for (String k : p.getAll().keySet())
         if (k.startsWith("out:") && k.contains("@"))
           flags.put(k.substring(4), new JSONObject(p.getString(k, "{}")));
     } catch (Exception e) {
-      tasks.clear();
+      android.util.Log.w("Orbit","Incomplete widget cache");
     }
+  }
+
+  boolean finishedOn(Task t, LocalDate occurrence, LocalDate day) {
+    JSONObject state = flags.get(t.key(occurrence));
+    if (state == null || !state.optBoolean("done")) return false;
+    return Instant.ofEpochMilli(state.optLong("rev") / 1024L)
+        .atZone(ZoneId.systemDefault()).toLocalDate().equals(day);
   }
 
   boolean done(Task t, LocalDate d) {
@@ -60,17 +69,20 @@ class Store {
     return a;
   }
 
-  void toggle(String id, LocalDate d) {
+  void complete(String id, LocalDate d, boolean desired) {
     for (Task t : day(d))
       if (t.id.equals(id)) {
         try {
+          if (done(t,d) == desired) return;
           String key = t.key(d);
+          long prior = flags.containsKey(key) ? flags.get(key).optLong("rev") : 0;
           JSONObject x =
               new JSONObject()
                   .put("id", key)
-                  .put("rev", System.currentTimeMillis() * 1024L + new Random().nextInt(1024))
-                  .put("done", !done(t, d))
+                  .put("rev", Math.max(prior + 1, System.currentTimeMillis() * 1024L + new Random().nextInt(1024)))
+                  .put("done", desired)
                   .put("skip", false);
+          flags.put(key, x);
           p.edit().putString("out:" + key, x.toString()).apply();
         } catch (Exception ignored) {
         }

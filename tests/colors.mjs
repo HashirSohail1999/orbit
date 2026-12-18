@@ -37,6 +37,28 @@ const blocks = web(
 );
 assert.equal(blocks.map((x) => x.j).join(), "0,1,0,0");
 assert.equal(blocks.map((x) => x.total).join(), "2,2,2,1");
+// A short reminder needs room for its title without covering the next one.
+ctx.sample = [
+  ["Pay gym fees", -1, -1],
+  ["Wakeup", 270, 275],
+  ["Vitamin tablet", 285, 290],
+  ["German A2.1", 900, 990],
+  ["Late call", 1435, 1440],
+].map(([name, start, end], id) => ({
+  id: String(id), name, start, end, d: "2026-12-18", tag: "", r: 0, p: 4,
+}));
+web("tasks = sample; done = new Set(['3@2026-12-18']); mode = 1");
+for (const width of [320, 360, 393, 412, 760, 761, 1280]) {
+  ctx.matchMedia = (q) => ({ matches: width <= Number(q.match(/(\d+)px/)[1]) });
+  const html = web('grid("2026-12-18", false)');
+  assert.match(html, /<strong>Wakeup<\/strong>/);
+  assert.match(html, /<strong>Vitamin tablet<\/strong>/);
+  assert.match(html, /class="chip"[^>]+>Pay gym fees</);
+  assert.match(html, /finished[^>]+><strong>German A2.1</);
+  assert.equal(html.includes("width:calc(50%"), width <= 760);
+  assert.equal(html.includes("--n:21"), width <= 760);
+}
+delete ctx.matchMedia;
 const store = createStore(),
   date = "2026-12-18";
 const [created] = (

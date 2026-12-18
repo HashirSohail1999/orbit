@@ -1,8 +1,8 @@
 # Orbit · personal planner
 
-[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-0.5.2-bcf684?style=for-the-badge&logo=android&logoColor=white)](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk)
+[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-0.5.5-bcf684?style=for-the-badge&logo=android&logoColor=white)](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk)
 
-**Orbit Personal · Android 8.0+** · [Direct APK download](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) · [SHA-256](downloads/Orbit-Personal.apk.sha256) · [Setup and widgets](android/README.md)
+**Orbit Personal 0.5.5-test · Android 8.0+** · [Direct APK download](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) · [SHA-256](downloads/Orbit-Personal.apk.sha256) · [Setup and widgets](android/README.md)
 
 Open the download on your phone. Install Orbit Personal, connect to your own HTTPS planner and sign in there. This is a signed personal test build. The APK contains no account credentials. Android updates require the same signing certificate.
 

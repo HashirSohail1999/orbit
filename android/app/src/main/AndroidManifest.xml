@@ -1,6 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="52" android:versionName="0.5.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="55" android:versionName="0.5.5-test">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
@@ -14,7 +15,8 @@
  <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget"/>
  </receiver>
  <receiver android:name=".Quick" android:label="Orbit • Quick Add" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/add"/></receiver>
+ <service android:name=".Agenda" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false"/>
  <service android:name=".Pull" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
- <receiver android:name=".Alerts" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/><action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/></intent-filter></receiver>
+ <receiver android:name=".Alerts" android:exported="false"><intent-filter><action android:name="android.intent.action.DATE_CHANGED"/><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/><action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/></intent-filter></receiver>
  </application>
 </manifest>
