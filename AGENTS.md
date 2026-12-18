@@ -1,0 +1,10 @@
+# Working on Orbit
+
+Read README.md, docs/DATA.md and android/README.md first. This is a private, single-owner personal planner. Use one Git repo. The original owner prefers web iterations and standalone HTML previews. Build an APK only on explicit request. Preserve the black background and lime accent, date and time highlighting, English/German parsing and keyboard workflow.
+
+- web/index.html, styles.css, app.js, sw.js and manifest.webmanifest form the browser app. Edit source directly. app.js contains parse, showPlan, decorate, edit, record, sync and boot. Keep the worker away from auth and API responses. Update cached paths when adding assets.
+- netlify/functions/orbit.mjs handles /api/* in production. backend/api.mjs implements the session and sync protocol. backend/records.mjs validates and merges records. scripts/dev.mjs provides a loopback-only file store using the same API. Never test on live data without authorization.
+- Run npm ci, npm test and npm start from root. scripts/smoke.mjs is for a clean disposable checkout only. Check both task fields, mobile widths, overlaps, recurring edits, offline reconnect and backup import. Keep parser regression tests in tests/offline.mjs.
+- android/app/src/main/java/app/orbit/widget contains the wrapper, widgets, alarms and manual calendar import. Main sets the production origin at first launch. Sync reads the web session cookie for that exact host. Native integration depends on /api/tasks, X-Orbit, the records array and shared field names.
+- A task uses id (UUID), name, d (local YYYY-MM-DD or empty Inbox), start/end (minutes since midnight or both -1), p (1–4), r (0–7 in the existing order), tag, optional alert (minutes early, -1 disables) and rev. Individual states use id@date, done, skip and rev. Deletions use deleted and rev. Preserve tombstones. Update browser validation, API validation, native Store and tests together for schema changes.
+- Avoid committing .data, access keys, environment files, task exports, device caches, signing keys and APK files. Keep deployments under the owner's control. Treat browser and Android sign-in, storage and reminder delivery as separate checks.

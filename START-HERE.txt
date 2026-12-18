@@ -1,0 +1,9 @@
+Extract the whole ZIP. Open the orbit folder in VS Code and preview README.md with Ctrl+Shift+V.
+
+1. Run npm.cmd ci, npm.cmd test, then npm.cmd start.
+2. Open http://127.0.0.1:4173 and use the local key in .data/access-key.
+3. Follow README.md for your private GitHub repo and Netlify deployment.
+4. Use docs/DATA.md to migrate your hosted task backup.
+5. Build and connect the companion last using android/README.md.
+
+Do not upload only the web folder. Netlify needs the API and configuration at the repository root.

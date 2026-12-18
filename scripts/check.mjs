@@ -1,0 +1,12 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+import fn from "../netlify/functions/orbit.mjs";
+assert.equal(typeof fn, "function");
+const html = fs.readFileSync("web/index.html", "utf8");
+new vm.Script(fs.readFileSync("web/app.js", "utf8"));
+new vm.Script(fs.readFileSync("web/sw.js", "utf8"));
+const manifest = JSON.parse(fs.readFileSync("web/manifest.webmanifest"));
+for (const { src } of manifest.icons) assert(fs.existsSync("web" + src));
+assert(!html.includes(".chatgpt.site"));
+console.log("Planner scripts, icons and function imports checked.");

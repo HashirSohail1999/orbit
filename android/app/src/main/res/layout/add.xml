@@ -1,0 +1,1 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/quick" android:layout_width="match_parent" android:layout_height="match_parent" android:text="＋ Orbit" android:textSize="16sp" android:textColor="#BDF777" android:gravity="center" android:background="@drawable/card"/>

@@ -1,0 +1,4 @@
+<resources><style name="Orbit" parent="android:style/Theme.Material.NoActionBar">
+<item name="android:colorAccent">#BDF777</item><item name="android:windowBackground">#000000</item>
+<item name="android:colorPrimary">#000000</item>
+</style></resources>

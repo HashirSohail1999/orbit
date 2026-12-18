@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Orbit Planner</title
+  ><meta name="orbit-shell" content="2" /><meta
+    name="theme-color"
+    content="#000000"
+  /><link rel="manifest" href="/manifest.webmanifest" /><link
+    rel="icon"
+    href="/192.png"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+  <section id="gate">
+    <form id="signin">
+      <strong style="color: var(--g); letter-spacing: 2px">◉ ORBIT</strong>
+      <h2>Open your planner</h2>
+      <p id="loginText">
+        Enter the private access key for this Orbit installation.
+      </p>
+      <label for="secret">Access key</label>
+      <input
+        type="password"
+        id="secret"
+        autocomplete="current-password"
+        required
+        maxlength="100"
+      />
+      <button class="primary" type="submit">Sign in</button>
+      <p role="alert" id="authError"></p>
+    </form>
+  </section>
+  <main>
+    <article>
+      <header>
+        <strong>◉ ORBIT</strong
+        ><button id="status" onclick="sync()">Connecting</button
+        ><button
+          onclick="
+            date = now;
+            if (mode == 3) mode = 1;
+            render();
+          "
+        >
+          Today</button
+        ><button onclick="settings()">Settings</button>
+      </header>
+      <nav></nav>
+      <section id="area"></section>
+      <div id="message" role="status"></div>
+      <footer>
+        <button class="primary" onclick="edit()">＋ &nbsp; Quick add</button
+        ><button onclick="edit(null, true)">Details</button>
+      </footer>
+    </article>
+  </main>
+  <dialog id="modal"></dialog>
+  <script src="/app.js"></script>
+</html>

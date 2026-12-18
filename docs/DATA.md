@@ -1,0 +1,27 @@
+# Data, migration and recovery
+
+## Move tasks from the previous hosted Orbit
+
+1. In your existing hosted planner on PC, wait for **Synced**, then open Settings → Export backup. Save the JSON privately outside this repo. The sample-only HTML preview and the original Android-only app have different formats.
+2. In your new Netlify deployment first sign in and wait for **Synced**. Export its current contents too if you already use it.
+3. On PC go to Settings → Import a synced Orbit JSON backup and choose the old exported file (up to 5 MB). Review the count and confirm. Existing record IDs win. The count includes completion, skip and deletion records. This is a merge of missing records, not an overwrite or a continuous connection.
+4. Let the sync indicator finish before closing. Verify several dates and recurring tasks in a second browser. Retain the old site and backup until satisfied. Use the same procedure to migrate tasks from local development.
+
+## Where records live
+
+| Place | Purpose |
+| --- | --- |
+| .data/tasks.json | Development data written atomically on the first change. Local only. |
+| .data/access-key | Development key generated on first start. Never committed. |
+| Netlify Blobs store orbit-v1, entry planner | Hosted snapshot including independent occurrence changes and deletion markers. |
+| IndexedDB orbit-planner | Offline tasks and pending writes, scoped to the current web origin. |
+| Android private app storage | Cached snapshot, queued widget actions, chosen URL and reminder preferences. |
+
+The client polls once a minute while visible and on focus, writes after edits and retries pending changes when connected. The API accepts up to 50 changes per batch. It merges by ID and revision. Atomic conditional writes retry when another device saves concurrently. Conflicting edits to one ID use the newer device timestamp, so keep clocks correct. The entire snapshot travels on sync. This design targets a single personal schedule. Check provider usage periodically.
+
+## Privacy and recovery
+
+- Anyone with the production key can read and modify this one planner. Use only a site you control. The key stays in the server configuration and is entered over HTTPS. The browser receives a signed HttpOnly session cookie for 90 days. Rotate the key in Netlify and redeploy to invalidate prior sessions. Avoid connecting another site alias to a different person.
+- Sign-in protects server requests. Local data is not separately encrypted by Orbit. A previously signed-in browser may open cached data offline for seven days after a successful session check. Prefer trusted devices. Signing out clears that browser's local database when possible. Clear device storage separately, especially Android widget caches. Sync first.
+- Keep regular JSON exports outside the repository. Deleting a Git branch does not roll back the planner. Restoring deleted IDs into a new empty site is possible using a prior backup. To recover a single deleted task without changing the existing site, re-create it with a new ID.
+- The API refuses requests when ORBIT_KEY is missing or malformed. Never paste the production key into an AI tool or use it for development. The packaged code contains no production tasks or credentials.
