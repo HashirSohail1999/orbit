@@ -72,8 +72,26 @@ const page = await req(
       resource: base + "/mcp",
     }),
 );
+assert.equal(page.headers.get("referrer-policy"), "strict-origin");
+assert.match(
+  await page.clone().text(),
+  /<meta name="referrer" content="strict-origin">/,
+);
 const ticket = (await page.text()).match(/name="ticket" value="([^"]+)"/)[1];
 const cookie = (r) => r.headers.get("set-cookie").split(";")[0];
+for (const [origin, value, expected] of [
+  ["null", cookie(page), "approval_origin_mismatch"],
+  ["https://other.test", cookie(page), "approval_origin_mismatch"],
+  [base, "", "approval_cookie_missing_or_replaced"],
+]) {
+  const rejected = await req(
+    "/oauth/authorize",
+    new URLSearchParams({ ticket }),
+    { origin, cookie: value },
+  );
+  assert.equal(rejected.status, 403);
+  assert.equal((await rejected.json()).error, expected);
+}
 const approve = (extra = "") =>
   req("/oauth/authorize", new URLSearchParams({ ticket }), {
     origin: base,

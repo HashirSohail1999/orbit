@@ -21,11 +21,13 @@ const fail = (error = "invalid_request", status = 400) =>
   json({ error }, status);
 const html = (text, extra = {}) =>
   new Response(
-    '<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Orbit approval</title><style>body{background:#101010;color:white;font:18px/1.6 system-ui;max-width:30em;margin:10vh auto;padding:24px}a,h1{color:#c3f779}button{background:#c3f779;border:none;border-radius:12px;padding:14px;font:inherit;cursor:pointer}</style><h1>Orbit Planner</h1>' +
+    '<!doctype html><meta charset=utf-8><meta name="referrer" content="strict-origin"><meta name=viewport content="width=device-width, initial-scale=1"><title>Orbit approval</title><style>body{background:#101010;color:white;font:18px/1.6 system-ui;max-width:30em;margin:10vh auto;padding:24px}a,h1{color:#c3f779}button{background:#c3f779;border:none;border-radius:12px;padding:14px;font:inherit;cursor:pointer}</style><h1>Orbit Planner</h1>' +
       text,
     {
       headers: {
         ...headers,
+        // Form POSTs need a non-null Origin. Never send the authorization query.
+        "Referrer-Policy": "strict-origin",
         "Content-Type": "text/html;charset=utf-8",
         "Content-Security-Policy":
           "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://chatgpt.com",
@@ -155,14 +157,15 @@ export async function serve(req, storage, env) {
         );
       }
       const grant = verify(form.get("ticket"), "consent");
+      if (!grant) return fail("approval_invalid_or_expired", 403);
+      if (req.headers.get("origin") !== base)
+        return fail("approval_origin_mismatch", 403);
       if (
-        !grant ||
-        req.headers.get("origin") !== base ||
         !(req.headers.get("cookie") || "")
           .split(/;\s*/)
           .includes("__Host-orbitConsent=" + grant.csrf)
       )
-        return fail("restart_connection", 403);
+        return fail("approval_cookie_missing_or_replaced", 403);
       const session = await handle(
         new Request(base + "/api/session", {
           headers: { cookie: req.headers.get("cookie") },
