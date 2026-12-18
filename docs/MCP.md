@@ -1,4 +1,10 @@
-# Orbit for ChatGPT
+# Orbit for ChatGPT 0.4.2
+
+## Upgrading an existing MCP installation
+
+Extract Orbit-CRUD.zip into the Orbit repository root and replace the four files. Check git remote -v before committing. Keep your existing Netlify settings. Run node tests/mcp.mjs and npm test, then commit and push the four files. After publication open ChatGPT Plugins, select Orbit Planner and refresh its tools. Disconnect and reconnect to approve the new permissions. Earlier access tokens are intentionally invalidated. Your browser and Android sign-ins are unchanged.
+
+## First installation with the full MCP package
 
 This additive patch targets the single-owner Orbit 0.4 Netlify project. It needs the existing ORBIT_KEY and orbit-v1 Blobs store. No Android changes, new packages or database migrations are required.
 
@@ -23,6 +29,16 @@ git push
 
 ## Access and limits
 
-The server publishes tool definitions publicly. Task operations require a seven-day bearer token. Reconnect after expiry. Only get_tasks, get_free_slots, create_task and create_tasks are available. Reads are by date or Inbox. Free slots ignore completed and untimed tasks. New tasks are single occurrences without alerts. Times use the planner's local wall clock intended for Europe/Berlin. Use 24:00 for an end at midnight. Split overnight blocks. Tool availability and write confirmation depend on the ChatGPT account and client.
+The server publishes tool definitions publicly. Task operations require a seven-day bearer token. Reconnect after expiry. The tools are get_tasks, get_free_slots, create_task, create_tasks, update_task and delete_task. Reads are by date or Inbox. Free slots ignore completed and untimed tasks. New tasks are single occurrences without alerts. Times use the planner's local wall clock intended for Europe/Berlin. Use 24:00 for an end at midnight. Split overnight blocks. Tool availability and write confirmation depend on the ChatGPT account and client.
 
 Disconnect in ChatGPT when finished. To disable the endpoint remove ORBIT_MCP_ORIGIN and redeploy. Re-enabling it can reactivate unexpired tokens. To invalidate all issued tokens permanently rotate ORBIT_KEY and redeploy, which also signs out web and phone clients. One small used-code marker per successful connection remains in Blobs to prevent replay. The local tests use simulated storage. Live Netlify routing, OAuth interoperability and sync must be verified after deployment.
+
+## Editing and deleting
+
+Read with get_tasks first. Copy the exact id and version for the selected date. Specify scope single for a task or one occurrence. Use series only for an explicitly requested recurring series change. When the task is ambiguous, ask which one. A stale version requires a fresh read and review.
+
+update_task takes a changes object. Supported fields are title, date, start and end together, clearTime, tag, priority and done. Use an empty date for Inbox. Moving to Inbox or clearing time removes the reminder. Omitted fields stay unchanged. Set done to true to complete or false to reopen. Editing a single occurrence detaches it as a new task unless only changing completion. Series edits preserve the existing recurrence dates and individual completion states.
+
+delete_task takes id, version and scope. A single recurring deletion skips that day. A series deletion removes the original recurring task, leaving previously detached tasks alone. A deletion cannot be undone through MCP.
+
+To test after deployment, create a disposable task, read it back, rename it and verify it, then delete it and verify it no longer appears. Never use a real appointment as a test.

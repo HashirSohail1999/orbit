@@ -20,6 +20,33 @@ const task = obj(
   },
   ["title"],
 );
+const target = {
+  id: { ...str, description: "Exact task ID from get_tasks." },
+  version: {
+    ...str,
+    description:
+      "Copy the version from the latest get_tasks result for the chosen day or Inbox.",
+  },
+  scope: {
+    ...str,
+    enum: ["single", "series"],
+    description:
+      "Use single for one task or one occurrence. Only use series when explicitly requested for every occurrence.",
+  },
+};
+const changes = obj({
+  ...task.properties,
+  date: { ...date, description: "New date or empty string to move to Inbox." },
+  clearTime: {
+    type: "boolean",
+    description: "Remove the time block and reminder.",
+  },
+  done: {
+    type: "boolean",
+    description: "Complete or reopen one task or occurrence.",
+  },
+});
+changes.minProperties = 1;
 const scopes = ["orbit.tasks"];
 export const tools = [
   [
@@ -41,6 +68,18 @@ export const tools = [
     false,
   ],
   [
+    "update_task",
+    "Edit only the specified fields. Read the task first. For timed blocks provide both times. Editing one recurring occurrence detaches it, except completion. Series edits preserve dates and completion.",
+    obj({ ...target, changes }, ["id", "version", "scope", "changes"]),
+    false,
+  ],
+  [
+    "delete_task",
+    "Delete the exact task or skip one occurrence. Read first. Use series only for explicit deletion of the entire recurring series. Cannot be undone here.",
+    obj(target, ["id", "version", "scope"]),
+    false,
+  ],
+  [
     "create_tasks",
     "Add 1–25 Orbit tasks together. Use local dates and paired start/end times for blocks.",
     obj({ tasks: { type: "array", items: task, minItems: 1, maxItems: 25 } }, [
@@ -54,7 +93,7 @@ export const tools = [
   inputSchema,
   annotations: {
     readOnlyHint,
-    destructiveHint: false,
+    destructiveHint: name === "delete_task" || name === "update_task",
     openWorldHint: false,
     idempotentHint: readOnlyHint,
   },
@@ -64,6 +103,8 @@ function check(ok) {
   if (!ok) throw Error("Check task fields, date and time range.");
 }
 function validate(x, s) {
+  if (s.enum) check(s.enum.includes(x));
+  if (s.type === "boolean") return check(typeof x === "boolean");
   if (s.type === "object") {
     check(
       x &&
@@ -116,6 +157,9 @@ function occurs(t, d) {
 const show = (t, date = t.d) => ({
   id: t.id,
   title: t.name,
+  version: [date, t.rev, t.state?.rev ?? 0].join(":"),
+  recurring: !!t.r,
+  done: !!t.state?.done,
   date: date || null,
   start: clock(t.start),
   end: clock(t.end),
@@ -128,6 +172,101 @@ export async function run(store, name, a) {
   validate(a, tool.inputSchema);
   const prior = await store.getWithMetadata("planner", { type: "json" });
   const rows = prior?.data ?? [];
+  async function save(next) {
+    if (prior && !prior.etag) throw Error("Missing storage revision");
+    const result = await store.setJSON(
+      "planner",
+      next,
+      prior ? { onlyIfMatch: prior.etag } : { onlyIfNew: true },
+    );
+    if (!result.modified)
+      throw Error("Concurrent edit. Read tasks again before retrying.");
+  }
+  if (name === "update_task" || name === "delete_task") {
+    const records = new Map(rows.map((t) => [t.id, t]));
+    const t = records.get(a.id),
+      d = a.version.split(":")[0],
+      key = a.id + "@" + d,
+      state = records.get(key);
+    if (
+      !t ||
+      t.deleted ||
+      a.id.includes("@") ||
+      state?.skip ||
+      (d &&
+        (!/^\d{4}-\d\d-\d\d$/.test(d) ||
+          !Number.isFinite(Date.parse(d)) ||
+          new Date(d).toISOString().slice(0, 10) !== d)) ||
+      !occurs(t, d) ||
+      show({ ...t, state }, d).version !== a.version
+    )
+      throw Error("Task changed or unavailable. Read tasks again.");
+    const series = a.scope === "series",
+      detach = !!t.r && !series;
+    check(!series || !!t.r);
+    function put(row) {
+      const updated = {
+        ...row,
+        rev: Math.max(Date.now() * 1024, (records.get(row.id)?.rev ?? 0) + 1),
+      };
+      check(valid(updated));
+      records.set(row.id, updated);
+      return updated;
+    }
+    const commit = () => save([...records.values()]);
+    if (name === "delete_task") {
+      if (detach) put({ id: key, skip: true, done: false });
+      else put({ id: t.id, deleted: true });
+      await commit();
+      return {
+        deleted: {
+          id: t.id,
+          title: t.name,
+          scope: a.scope,
+          date: series ? null : d || null,
+        },
+      };
+    }
+    const c = a.changes;
+    check(Object.keys(c).length > 0);
+    if (series && (c.date !== undefined || c.done !== undefined))
+      throw Error(
+        "Recurring task series edits cannot change date or completion. Select a single occurrence.",
+      );
+    check(
+      (c.start === undefined) === (c.end === undefined) &&
+        !(c.clearTime && c.start !== undefined),
+    );
+    check(!(c.date === "" && c.start !== undefined));
+    if (Object.keys(c).length === 1 && c.done !== undefined) {
+      const flag = put({ id: key, done: c.done, skip: false });
+      await commit();
+      return { updated: show({ ...t, state: flag }, d) };
+    }
+    check(Object.keys(c).some((k) => k !== "clearTime" || c.clearTime));
+    const next = { ...t };
+    if (detach) {
+      put({ id: key, done: false, skip: true });
+      Object.assign(next, { id: randomUUID(), d, r: 0 });
+    }
+    if (c.title !== undefined) next.name = c.title.trim();
+    if (c.tag !== undefined) next.tag = c.tag;
+    if (c.priority !== undefined) next.p = c.priority;
+    if (c.date !== undefined) next.d = c.date;
+    if (c.clearTime || !next.d)
+      Object.assign(next, { start: -1, end: -1, alert: -1 });
+    if (c.start !== undefined)
+      Object.assign(next, { start: mins(c.start), end: mins(c.end) });
+    const saved = put(next),
+      day = series ? d : saved.d,
+      newKey = saved.id + "@" + day;
+    let flag = records.get(newKey);
+    if (c.done !== undefined || (newKey !== key && (flag || state?.done))) {
+      flag = put({ id: newKey, done: c.done ?? !!state?.done, skip: false });
+    }
+    await commit();
+    return { updated: show({ ...saved, state: flag }, day) };
+  }
   if (!tool.annotations.readOnlyHint) {
     const added = (name === "create_tasks" ? a.tasks : [a]).map((x) => {
       const t = {
@@ -145,14 +284,7 @@ export async function run(store, name, a) {
       check(valid(t));
       return t;
     });
-    if (prior && !prior.etag) throw Error("Missing storage revision");
-    const result = await store.setJSON(
-      "planner",
-      rows.concat(added),
-      prior ? { onlyIfMatch: prior.etag } : { onlyIfNew: true },
-    );
-    if (!result.modified)
-      throw Error("Concurrent edit. Read tasks again before retrying.");
+    await save(rows.concat(added));
     return { created: added.map((t) => show(t)) };
   }
   const d = a.date ?? "";

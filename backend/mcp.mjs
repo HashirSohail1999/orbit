@@ -135,7 +135,7 @@ export async function serve(req, storage, env) {
           return fail();
         const csrf = nonce(),
           ticket = sign(
-            "consent",
+            "consent-v2",
             {
               csrf,
               state: p.state,
@@ -145,7 +145,7 @@ export async function serve(req, storage, env) {
             600,
           );
         return html(
-          '<p>Allow ChatGPT to read your schedule and add tasks for 7 days?</p><p>Only approve if you just started this connection in your own ChatGPT account. Close this tab to cancel.</p><p>First <a href="/" target="_blank" rel="noopener">open Orbit and sign in</a> in this browser, then return here.</p><form method="post" action="/oauth/authorize"><input type="hidden" name="ticket" value="' +
+          '<p>Allow ChatGPT to read, create, update and delete your tasks (including recurring series) for 7 days?</p><p>Only approve if you just started this connection in your own ChatGPT account. Close this tab to cancel.</p><p>First <a href="/" target="_blank" rel="noopener">open Orbit and sign in</a> in this browser, then return here.</p><form method="post" action="/oauth/authorize"><input type="hidden" name="ticket" value="' +
             ticket +
             '"><button>Allow ChatGPT for 7 days</button></form>',
           {
@@ -156,7 +156,7 @@ export async function serve(req, storage, env) {
           },
         );
       }
-      const grant = verify(form.get("ticket"), "consent");
+      const grant = verify(form.get("ticket"), "consent-v2");
       if (!grant) return fail("approval_invalid_or_expired", 403);
       if (req.headers.get("origin") !== base)
         return fail("approval_origin_mismatch", 403);
@@ -178,7 +178,7 @@ export async function serve(req, storage, env) {
           'Please <a href="/" target="_blank" rel="noopener">sign in to Orbit</a> first. Then go back and approve again.',
         );
       const code = sign(
-        "code",
+        "code-v2",
         { id: nonce(), client: grant.client, challenge: grant.challenge },
         120,
       );
@@ -196,7 +196,7 @@ export async function serve(req, storage, env) {
       });
     }
     if (path === "/oauth/token") {
-      const c = verify(form.get("code"), "code"),
+      const c = verify(form.get("code"), "code-v2"),
         v = form.get("code_verifier") || "";
       if (
         !c ||
@@ -215,7 +215,7 @@ export async function serve(req, storage, env) {
       const expires_in = 604800;
       return json({
         access_token: sign(
-          "access",
+          "access-v2",
           { client: c.client, id: nonce() },
           expires_in,
         ),
@@ -244,7 +244,7 @@ export async function serve(req, storage, env) {
           ? m.params.protocolVersion
           : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: "orbit", version: "0.4.1" },
+        serverInfo: { name: "orbit", version: "0.4.2" },
       });
     }
     if (m.method === "ping") return reply({});
@@ -253,7 +253,7 @@ export async function serve(req, storage, env) {
     const token = req.headers
       .get("authorization")
       ?.match(/^Bearer (\S+)$/i)?.[1];
-    if (!verify(token, "access"))
+    if (!verify(token, "access-v2"))
       return json({ error: "unauthorized" }, 401, {
         "WWW-Authenticate":
           'Bearer resource_metadata="' + meta + '", scope="' + scope + '"',
@@ -273,7 +273,9 @@ export async function serve(req, storage, env) {
         content: [
           {
             type: "text",
-            text: /^(Check task fields|Concurrent edit)/.test(e.message)
+            text: /^(Check task fields|Concurrent edit|Task changed|Recurring task)/.test(
+              e.message,
+            )
               ? e.message
               : "Storage unavailable. Check your planner before retrying.",
           },

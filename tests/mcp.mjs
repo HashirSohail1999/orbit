@@ -148,6 +148,109 @@ assert.deepEqual(
 );
 await invoke("create_tasks", { tasks: [{ title: "A" }, { title: "B" }] });
 assert.equal(data.get("planner").data.length, 3);
+const list = await (
+  await req(
+    "/mcp",
+    JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+  )
+).json();
+for (const name of ["update_task", "delete_task"]) {
+  assert.equal(
+    list.result.tools.find((t) => t.name === name).annotations.destructiveHint,
+    true,
+  );
+  assert.equal((await call(name, {})).status, 401);
+}
+const execute = async (n, a) => {
+  const r = await invoke(n, a);
+  assert.ok(!r.isError, r.content[0].text);
+  return JSON.parse(r.content[0].text);
+};
+const read = async (date) =>
+  (await execute("get_tasks", date ? { date } : {})).tasks;
+const target = ({ id, version }, scope = "single") => ({ id, version, scope });
+const edit = async (t, changes, scope) =>
+  (await execute("update_task", { ...target(t, scope), changes })).updated;
+const remove = async (t, scope) => execute("delete_task", target(t, scope));
+const [gym] = await read(date);
+for (const changes of [
+  {},
+  { title: "  " },
+  { date: "2026-02-30" },
+  { start: "14:00" },
+  { start: "14:00", end: "09:00" },
+  { id: "bad" },
+  { priority: 0 },
+]) {
+  assert.equal(
+    (await invoke("update_task", { ...target(gym), changes })).isError,
+    true,
+  );
+}
+const moved = await edit(gym, {
+  date: "2026-12-22",
+  title: "Training",
+  priority: 1,
+  tag: "sport",
+  start: "15:00",
+  end: "16:30",
+  done: true,
+});
+assert.equal(moved.id, gym.id);
+assert.equal((await read(date)).length, 0);
+assert.deepEqual((await read(moved.date))[0], moved);
+assert.equal(moved.done, true);
+assert.equal((await invoke("delete_task", target(gym))).isError, true);
+const inbox = await edit(moved, { date: "" });
+assert.equal(inbox.start, null);
+assert.equal(inbox.done, true);
+assert.equal((await read()).length, 3);
+const reopened = await edit(inbox, { done: false });
+assert.equal(reopened.done, false);
+await remove(reopened);
+assert.equal(
+  data.get("planner").data.find((t) => t.id === gym.id).deleted,
+  true,
+);
+assert.equal((await read()).length, 2);
+assert.equal((await invoke("delete_task", target(reopened))).isError, true);
+const [daily] = (await execute("create_task", task)).created;
+const raw = data.get("planner").data.find((t) => t.id === daily.id);
+raw.r = 1;
+raw.alert = 10;
+const first = (await read(date))[0];
+const tomorrow = "2026-12-22";
+const done = await edit(first, { done: true });
+assert.equal(done.id, first.id);
+const detached = await edit(done, { title: "Separate" });
+assert.notEqual(detached.id, first.id);
+assert.equal(detached.done, true);
+assert.equal((await read(date)).length, 1);
+assert.equal(
+  data.get("planner").data.find((t) => t.id === detached.id).alert,
+  10,
+);
+await remove((await read(tomorrow))[0]);
+assert.equal((await read(tomorrow)).length, 0);
+const later = (await read("2026-12-23"))[0];
+const changed = await edit(later, { title: "Daily" }, "series");
+assert.equal((await read("2026-12-24"))[0].title, "Daily");
+await remove(changed, "series");
+assert.equal((await read("2026-12-24")).length, 0);
+assert.equal((await read(date))[0].id, detached.id);
+const [before] = await read();
+const original = data.get("planner");
+data.set("planner", {
+  ...original,
+  get etag() {
+    return Math.random().toString();
+  },
+});
+assert.equal((await invoke("delete_task", target(before))).isError, true);
+assert.deepEqual((await read())[0], before);
+console.log(
+  "Pass: update, move, completion, Inbox, invalid input, stale and concurrent writes, recurring instances, series and deletion",
+);
 env.ORBIT_KEY = "0".repeat(64);
 assert.equal((await call("get_tasks", {}, access_token)).status, 401);
 console.log(
