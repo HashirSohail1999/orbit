@@ -22,3 +22,6 @@ secrets.properties
 Thumbs.db
 Orbit-*.json
 *.zip
+
+# Only the explicitly published phone download is versioned.
+!/downloads/Orbit-Personal.apk

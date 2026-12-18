@@ -1,10 +1,13 @@
 # Orbit · personal planner
 
-[![Download Android APK](https://img.shields.io/badge/Download-Android%20APK-a3e635?style=for-the-badge)](https://github.com/HashirSohail1999/orbit/actions/workflows/android.yml)
+[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-0.5.2-bcf684?style=for-the-badge&logo=android&logoColor=white)](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk)
 
-Open the latest successful run, download **Orbit-Personal-debug** under **Artifacts**, and unzip it to get `app-debug.apk`. Artifacts expire after 7 days. If there’s no recent build, select **Run workflow**.
+**Orbit Personal · Android 8.0+** · [Direct APK download](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) · [SHA-256](downloads/Orbit-Personal.apk.sha256) · [Setup and widgets](android/README.md)
 
-**Start here after extracting the ZIP.** Open the folder containing this README, package.json and netlify.toml in VS Code. This is one project for a single owner. The web app, Android companion, API, tests and deployment configuration belong in the same private Git repository.
+Open the download on your phone. Install Orbit Personal, connect to your own HTTPS planner and sign in there. This is a signed personal test build. The APK contains no account credentials. Android updates require the same signing certificate.
+
+
+**Start here after extracting the ZIP.** Open the folder containing this README, package.json and netlify.toml in VS Code. This is one project for a single owner. The web app, Android companion, API, tests and deployment configuration belong in the same Git repository.
 
 ## 1. Start on Windows
 
@@ -79,7 +82,7 @@ Future pushes to the linked production branch can redeploy the web app. Use a fe
 
 ## 4. Set up Android last
 
-First confirm cross-browser sync. Follow [Android setup](android/README.md) to build the APK using the manual GitHub workflow or Android Studio. Enter your own Netlify HTTPS URL at first launch, then enter the production key in Orbit. The app includes widgets, reminders and an optional calendar importer. No APK is built on web pushes. A normal web edit requires a page refresh, not a native rebuild.
+First confirm cross-browser sync. Install the APK linked above, or follow [Android setup](android/README.md) to build your own copy. Enter your own Netlify HTTPS URL at first launch, then enter the production key in Orbit. The app includes widgets, reminders and an optional calendar importer. No APK is built on web pushes. A normal web edit requires a page refresh, not a native rebuild.
 
 ## Common fixes
 

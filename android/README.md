@@ -2,6 +2,12 @@
 
 Deploy the Netlify site first. This is a separate application ID from the old Orbit Companion, so you can keep both during migration. Do not enable reminders on both if that would cause duplicates. The wrapper opens the live planner using Android WebView. The phone needs a current Android System WebView.
 
+## Install the included build
+
+Use the [signed Android APK](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) or open downloads/Orbit-Personal.apk in the extracted project. If Android asks, allow installs for the browser or file manager only while installing. This is version 0.5.2 (52), app ID app.orbit.portable. The APK launches the deployed web app and adds the native widgets and reminders.
+
+The test signing key is excluded from Git and the ZIP. A build from another key, including Android Studio or Actions debug builds, cannot update this APK in place. If there is a signature conflict, verify synchronization and back up your data before uninstalling. A reinstall removes local app data and requires reconnecting and adding widgets again.
+
 ## A. Build using GitHub, without Android Studio
 
 1. Push the repository including the hidden .github/workflows folder and android/gradle/wrapper/gradle-wrapper.jar. Enable GitHub Actions for the repo if it is disabled.
@@ -29,7 +35,7 @@ The file is app/build/outputs/apk/debug/app-debug.apk. On macOS/Linux use bash g
 
 ## Notifications
 
-Install the 0.3 test APK over the previous Orbit Companion and open it. Enable reminders and allow Android notifications. In Alerts → Options, send a test notification. If necessary use Notification settings and enable the Task reminders channel. Allow precise alarms when available to request exact delivery, otherwise timing is approximate. Device restrictions can delay alerts. Test before relying on them.
+Open Orbit Personal after connecting it to your planner. Enable reminders and allow Android notifications. In Alerts → Options, send a test notification. If necessary use Notification settings and enable the Task reminders channel. Allow precise alarms when available to request exact delivery, otherwise timing is approximate. Device restrictions can delay alerts. Test before relying on them.
 
 The companion needs a signed-in session and a successful sync. The browser alone cannot schedule these Android alerts. Timed tasks without a custom reminder default to the start, including older timed tasks. All-day tasks without times have no alert. Add !10m, !1h or !off, or choose a reminder in Details. The maximum lead is 24 hours. Times follow the phone's clock. If the reminder time already passed before sync, that reminder is missed. Check Alerts for the next scheduled time.
 
