@@ -29,13 +29,29 @@ const $ = (s) => document.querySelector(s),
     "Monthly",
     "Mon Wed Fri",
     "Tue Thu",
+    "Every 2 weeks",
+    "Quarterly",
+    "Yearly",
+    "Weekends",
+    "Custom…",
   ];
 let mode, date, wd, wm, tasks, done;
 function occurs(t, d) {
+  if (t.r === 12) return OrbitRepeat.matches(t, d);
   if (!t.d || !d) return t.d === d;
-  if (d < t.d) return false;
+  if (d < t.d || (t.until && d > t.until)) return false;
   let w = as(d).getDay(),
     delta = Math.round((as(d) - as(t.d)) / 86400000);
+  const monthsApart =
+    (+d.slice(0, 4) - +t.d.slice(0, 4)) * 12 +
+    +d.slice(5, 7) -
+    +t.d.slice(5, 7);
+  const anniversary =
+    as(d).getDate() ===
+    Math.min(
+      as(t.d).getDate(),
+      new Date(as(d).getFullYear(), as(d).getMonth() + 1, 0).getDate(),
+    );
   return [
     d === t.d,
     true,
@@ -49,6 +65,10 @@ function occurs(t, d) {
       ),
     [1, 3, 5].includes(w),
     [2, 4].includes(w),
+    delta % 14 === 0,
+    anniversary && monthsApart % 3 === 0,
+    anniversary && monthsApart % 12 === 0,
+    w === 6 || w === 0,
   ][t.r];
 }
 const items = (d) =>
@@ -280,7 +300,11 @@ function render() {
           : "Inbox"
         : clock(t.start) + " – " + clock(t.end)) +
       (t.tag ? " &nbsp; #" + esc(t.tag) : "") +
-      (t.r ? " &nbsp; ↻ " + rules[t.r] : "") +
+      (t.r
+        ? " &nbsp; ↻ " +
+          (t.r === 12 ? OrbitRepeat.label(t.custom) : rules[t.r]) +
+          (t.until ? " · through " + esc(t.until) : "")
+        : "") +
       "</span></button></div>";
   }
   $("#area").innerHTML =
@@ -344,6 +368,16 @@ function chooseDate() {
 }
 function taskError(a) {
   if (a.problem) return a.problem;
+  if (
+    a.until &&
+    (!a.r ||
+      !day(a.until) ||
+      a.until < a.d ||
+      !Array.from({ length: 7 }, (_, i) => plus(a.d, i)).some((d) =>
+        occurs(a, d),
+      ))
+  )
+    return "Choose an end date that includes at least one occurrence.";
   if (a.incomplete) return "Enter an end time.";
   if (
     !a.name ||
@@ -393,6 +427,20 @@ const aliases = (groups) =>
     .sort((a, b) => b.length - a.length)
     .join("|");
 const repeatWords = {
+  "every 2 weeks": 8,
+  "every other week": 8,
+  "alle 2 wochen": 8,
+  fortnightly: 8,
+  biweekly: 8,
+  "every 3 months": 9,
+  quarterly: 9,
+  vierteljährlich: 9,
+  "every year": 10,
+  yearly: 10,
+  annually: 10,
+  jährlich: 10,
+  weekends: 11,
+  wochenends: 11,
   "every mon wed fri": 6,
   "every tue thu": 7,
   "every 2 days": 4,
@@ -468,6 +516,11 @@ function parse(raw, d) {
     dateHint = true;
     t.r = repeatWords[m[1].toLowerCase()];
   }
+  const intervalHit = match(
+    /\b(?:every|alle)\s+(\d{1,3})\s+(days?|weeks?|months?|years?|tage?|wochen?|monate?|jahre?)\b/i,
+    "repeat",
+  );
+  if (intervalHit) dateHint = true;
   function calendar(day, month, year) {
     let y = year
       ? (year.length === 2 ? 2000 : 0) + Number(year)
@@ -720,6 +773,21 @@ function parse(raw, d) {
       t.end = t.start + len;
     }
   }
+  if (intervalHit) {
+    const unit = {
+      d: "day",
+      t: "day",
+      w: "week",
+      m: "month",
+      y: "year",
+      j: "year",
+    }[intervalHit[2][0].toLowerCase()];
+    t.r = 12;
+    t.custom = { unit, interval: +intervalHit[1] };
+    if (!t.custom.interval) t.problem = "Choose an interval of at least one.";
+    if (unit === "week")
+      t.custom.days = [OrbitRepeat.codes[(as(t.d || today).getDay() + 6) % 7]];
+  }
   if (!t.d && (t.r || t.start >= 0)) t.d = today;
   if (lead !== null && (lead > 1440 || (lead >= 0 && t.start < 0)))
     t.problem = "Add a start time and choose a reminder up to 24 hours early.";
@@ -958,7 +1026,7 @@ function showPlan(el, a, raw) {
     : "Inbox";
   const tags = [
     a.start >= 0 ? "Android reminder · " + leadLabel(a.alert) : "",
-    a.r ? rules[a.r] : "",
+    a.r === 12 ? OrbitRepeat.label(a.custom) : a.r ? rules[a.r] : "",
     a.tag ? "#" + esc(a.tag) : "",
     a.p < 4 ? "P" + a.p : "",
   ]
@@ -1041,6 +1109,141 @@ function showPlan(el, a, raw) {
   el.innerHTML =
     html + (tags ? '<div class="meta">' + tags + "</div>" : "") + "</div>";
 }
+function repeatPanel(t) {
+  const c = t.r === 12 && t.custom ? t.custom : { unit: "week", interval: 1 };
+  const options = (values, current, names = values) =>
+    values
+      .map(
+        (v, i) =>
+          '<option value="' +
+          v +
+          '" ' +
+          (v === current ? "selected" : "") +
+          ">" +
+          names[i] +
+          "</option>",
+      )
+      .join("");
+  const codes = OrbitRepeat.codes,
+    names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    anchor = codes[(as(t.d || now).getDay() + 6) % 7];
+  return `<section id="scheduleBox">
+ <div id="customControls">
+ <div class="ruleLine"><label for="interval">Every</label><input id="interval" type="number" min="1" max="999" value="${c.interval}"><select aria-label="Frequency" id="unit">${options(OrbitRepeat.units, c.unit, ["Day(s)", "Week(s)", "Month(s)", "Year(s)"])}</select></div>
+ <div id="dayPills" aria-label="Repeat on">${codes.map((x, i) => '<button type="button" aria-label="' + names[i] + '" id="pick' + x + '" aria-pressed="' + (c.days || [anchor]).includes(x) + '">' + names[i].slice(0, 2) + "</button>").join("")}</div>
+ <div id="monthOptions"><select aria-label="Monthly pattern" id="pattern">${options(OrbitRepeat.patterns, c.pattern || "date", ["Same date", "Last day", "First", "Second", "Third", "Fourth", "Fifth", "Last"])}</select><select id="ordinalDay" aria-label="Day of week">${options(codes, c.weekday || anchor, names)}</select></div>
+ </div>
+ <div class="ruleLine"><label for="endHow">Ends</label><select id="endHow">${options(["never", "on", "after"], t.count ? "after" : t.until ? "on" : "never", ["Never", "On date", "After"])}</select><input id="until" aria-label="Last day" type="date" value="${esc(t.until || "")}"><input id="repeatCount" aria-label="Number of occurrences" type="number" min="1" max="730" value="${t.count || 10}"><span id="timesLabel">times</span></div>
+ <div id="nextDates" aria-live="polite"></div></section>`;
+}
+function readSchedule() {
+  const r = $("#repeat").selectedIndex,
+    d = $("#dt").value,
+    end = $("#endHow").value;
+  const a = { r, d, until: r && end === "on" ? $("#until").value : "" };
+  if (!r) return a;
+  if (!d) return { ...a, problem: "Choose a start date." };
+  if (end === "on" && !a.until) return { ...a, problem: "Choose an end date." };
+  if (r === 12) {
+    const c = (a.custom = {
+      interval: Number($("#interval").value),
+      unit: $("#unit").value,
+    });
+    if (c.unit === "week")
+      c.days = OrbitRepeat.codes.filter(
+        (x) => $("#pick" + x).getAttribute("aria-pressed") === "true",
+      );
+    if (c.unit === "month") {
+      c.pattern = $("#pattern").value;
+      if (!["date", "last_day"].includes(c.pattern))
+        c.weekday = $("#ordinalDay").value;
+    }
+    if (!OrbitRepeat.validRule(c))
+      return {
+        ...a,
+        problem:
+          "Use an interval of 1–999 and select at least one weekday for weekly repeats.",
+      };
+    a.d = OrbitRepeat.take(d, c, 1, a.until)[0];
+    if (!a.d) return { ...a, problem: "No matching dates in this range." };
+    if (end === "after") {
+      a.count = Number($("#repeatCount").value);
+      a.until = OrbitRepeat.countEnd(a);
+      if (!a.until)
+        return {
+          ...a,
+          problem: "Enter 1–730 occurrences within the calendar range.",
+        };
+    }
+  }
+  return a;
+}
+function setupSchedule() {
+  const repeat = $("#repeat"),
+    how = $("#endHow"),
+    unit = $("#unit"),
+    out = $("#nextDates");
+  function display(id, on) {
+    $(id).hidden = !on;
+    $(id).disabled = !on;
+  }
+  function refreshRule() {
+    let custom = repeat.selectedIndex === 12;
+    display("#scheduleBox", repeat.selectedIndex !== 0);
+    display("#customControls", custom);
+    display("#dayPills", unit.value === "week");
+    display("#monthOptions", unit.value === "month");
+    display("#ordinalDay", !["date", "last_day"].includes($("#pattern").value));
+    how.options[2].disabled = !custom;
+    if (!custom && how.value === "after") how.value = "never";
+    display("#until", how.value === "on");
+    display("#repeatCount", how.value === "after");
+    display("#timesLabel", how.value === "after");
+    $("#interval").disabled = !custom;
+    $("#until").disabled = !repeat.selectedIndex || how.value !== "on";
+    const a = readSchedule();
+    if (!a.r || a.problem) {
+      out.textContent = a.problem || "";
+      return;
+    }
+    const dates = custom ? OrbitRepeat.take(a.d, a.custom, 4, a.until) : [];
+    if (!custom)
+      for (let i = 0; i < 1500 && dates.length < 4; i++) {
+        const d = plus(a.d, i);
+        if (a.until && d > a.until) break;
+        if (occurs(a, d)) dates.push(d);
+      }
+    out.textContent = dates.length
+      ? "Next · " +
+        dates
+          .map((d) =>
+            fmt(d, {
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+              year: "2-digit",
+            }),
+          )
+          .join("  ·  ") +
+        (a.count ? "  ·  Ends " + a.until : "")
+      : "No dates in this range.";
+  }
+  for (const x of OrbitRepeat.codes) {
+    const b = $("#pick" + x);
+    b.onclick = () => {
+      b.setAttribute(
+        "aria-pressed",
+        String(b.getAttribute("aria-pressed") !== "true"),
+      );
+      refreshRule();
+    };
+  }
+  $("#scheduleBox").oninput = refreshRule;
+  $("#dt").onchange = refreshRule;
+  repeat.onchange = refreshRule;
+  refreshRule();
+}
+
 function edit(
   i = null,
   detail = false,
@@ -1059,7 +1262,8 @@ function edit(
       modal.close();
       refresh();
     };
-    $("#one").onclick = () => edit(null, true, d, { ...t, d, r: 0, hit });
+    $("#one").onclick = () =>
+      edit(null, true, d, { ...t, d, r: 0, until: "", hit });
     return;
   }
   popup(
@@ -1101,7 +1305,9 @@ function edit(
                 "</option>",
             )
             .join("") +
-          "</select></label></div><label>Android reminder · timed tasks<select id=alertLead>" +
+          "</select></label></div>" +
+          repeatPanel(t) +
+          "<label>Android reminder · timed tasks<select id=alertLead>" +
           alertOptions(t) +
           "</select></label>"
         : "<p>Try “Gym 25 Dec from 12 to 3 !10m”</p><div id=hint role=status></div>") +
@@ -1113,6 +1319,7 @@ function edit(
         : "<button type=button id=more>Details</button>") +
       "<button class=primary>Save</button></footer></form>",
   );
+  if (detail) setupSchedule();
   let read = () => parse($("#name").value, d);
   if (!detail) {
     decorate($("#name"), read);
@@ -1136,11 +1343,11 @@ function edit(
     let a = detail
       ? {
           name: $("#name").value.trim(),
-          d: $("#dt").value,
+          ...readSchedule(),
           start: tm("#start"),
           end: tm("#end"),
           tag: $("#tag").value,
-          r: $("#repeat").selectedIndex,
+
           p: $("#priority").selectedIndex + 1,
         }
       : read();
@@ -1418,7 +1625,11 @@ function valid(x) {
         day(x.d) &&
         (x.alert === undefined || int(x.alert, -1, 1440)) &&
         int(x.p, 1, 4) &&
-        int(x.r, 0, 7) &&
+        int(x.r, 0, 12) &&
+        OrbitRepeat.valid(x) &&
+        (x.until === undefined ||
+          x.until === "" ||
+          (x.r > 0 && day(x.until) && x.until >= x.d)) &&
         ((x.start === -1 && x.end === -1) ||
           (int(x.start, 0, 1439) && int(x.end, x.start + 1, 1440))) &&
         (x.d || (x.r === 0 && x.start === -1))))

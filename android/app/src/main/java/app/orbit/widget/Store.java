@@ -25,6 +25,8 @@ class Store {
         if (o.optBoolean("deleted") || o.optString("d").isEmpty()) continue;
         Task t = new Task(LocalDate.parse(o.getString("d")));
         t.id = id;
+        t.custom = o.optJSONObject("custom");
+        if (!o.optString("until").isEmpty()) t.until = LocalDate.parse(o.getString("until"));
         t.name = o.getString("name");
         t.alert = o.optInt("alert", 0);
         t.priority = o.getInt("p");

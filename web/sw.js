@@ -1,7 +1,8 @@
-const CACHE = "orbit-shell-04";
+const CACHE = "orbit-shell-050";
 const paths = [
   "/",
   "/styles.css",
+  "/recurrence.js",
   "/app.js",
   "/192.png",
   "/512.png",

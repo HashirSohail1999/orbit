@@ -889,3 +889,72 @@ button:focus-visible {
   width: 100%;
   font-size: 13px;
 }
+
+#scheduleBox {
+  background: #121412;
+  border: 1px solid #363b34;
+  padding: 12px;
+  border-radius: 16px;
+  margin: 0 0 14px;
+  min-width: 0;
+}
+#scheduleBox [hidden],
+#scheduleBox[hidden] {
+  display: none !important;
+}
+#scheduleBox .ruleLine,
+#monthOptions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#scheduleBox input,
+#scheduleBox select {
+  margin: 4px 0;
+  padding: 9px 6px;
+  font-size: 14px;
+  flex: 1;
+  min-width: 0;
+}
+#scheduleBox label {
+  min-width: 38px;
+}
+#scheduleBox #interval,
+#scheduleBox #repeatCount {
+  max-width: 65px;
+}
+#scheduleBox #until {
+  flex: 1.55;
+}
+#dayPills {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 8px 0;
+}
+#dayPills button {
+  padding: 0;
+  margin: 0;
+  height: 34px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+#dayPills button[aria-pressed="true"] {
+  background: var(--g);
+  color: #15200f;
+  font-weight: bold;
+}
+#nextDates {
+  color: var(--g);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 8px;
+}
+dialog {
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+form .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

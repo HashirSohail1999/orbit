@@ -9,8 +9,91 @@ const obj = (properties, required = []) => ({
 const str = { type: "string" },
   date = { ...str, description: "YYYY-MM-DD, Europe/Berlin local calendar" },
   time = { ...str, description: "Local HH:mm, 24-hour" };
+const rules = [
+  "once",
+  "daily",
+  "weekdays",
+  "weekly",
+  "every_2_days",
+  "monthly",
+  "mon_wed_fri",
+  "tue_thu",
+  "every_2_weeks",
+  "quarterly",
+  "yearly",
+  "weekends",
+  "custom",
+];
+const repeat = {
+  ...str,
+  enum: rules,
+  description:
+    "Start on a matching date. For custom supply custom.unit, interval and matching days or pattern. Use count or until. Omit for a single task.",
+};
+const until = {
+  ...str,
+  description: "Inclusive last date YYYY-MM-DD. Empty for no end.",
+};
+const custom = obj(
+  {
+    unit: { ...str, enum: OrbitRepeat.units },
+    interval: { type: "integer", minimum: 1, maximum: 999 },
+    days: {
+      type: "array",
+      items: { ...str, enum: OrbitRepeat.codes },
+      minItems: 1,
+      maxItems: 7,
+      description: "Required for week only. Weeks start Monday.",
+    },
+    pattern: {
+      ...str,
+      enum: OrbitRepeat.patterns,
+      description:
+        "Month only. Same date by default. Missing dates are skipped.",
+    },
+    weekday: {
+      ...str,
+      enum: OrbitRepeat.codes,
+      description: "Only for ordinal monthly patterns, including last.",
+    },
+  },
+  ["unit", "interval"],
+);
+const count = {
+  type: "integer",
+  minimum: 1,
+  maximum: 730,
+  description:
+    "Custom only. Total scheduled occurrences including the start. Use instead of until.",
+};
+function applyRule(t, x) {
+  if (x.repeat !== undefined) t.r = rules.indexOf(x.repeat);
+  if (t.r !== 12) {
+    check(x.custom === undefined && x.count === undefined);
+    if (t.count) t.until = "";
+    delete t.custom;
+    delete t.count;
+  } else {
+    if (x.custom !== undefined) t.custom = x.custom;
+    if (x.count !== undefined) {
+      check(!x.until);
+      t.count = x.count;
+    } else if (x.until !== undefined) delete t.count;
+    check(OrbitRepeat.validRule(t.custom) && !!t.d);
+    if (t.count) {
+      t.until = OrbitRepeat.countEnd(t);
+      check(!!t.until);
+    }
+  }
+  if (!t.r) t.until = "";
+  if (x.until !== undefined && !t.count) t.until = x.until;
+}
 const task = obj(
   {
+    repeat,
+    custom,
+    count,
+    until,
     title: { ...str, minLength: 1, maxLength: 500 },
     date,
     start: time,
@@ -80,6 +163,29 @@ export const tools = [
     false,
   ],
   [
+    "consolidate_tasks",
+    "Convert matching, consecutive, untouched single tasks to one series. Read exact IDs and versions first. Preview with apply=false. Set until to the final date to preserve the date range. Only extend with explicit user intent.",
+    obj(
+      {
+        sources: {
+          type: "array",
+          items: obj({ id: target.id, version: target.version }, [
+            "id",
+            "version",
+          ]),
+          minItems: 2,
+          maxItems: 100,
+        },
+        repeat: { ...repeat, enum: rules.slice(1) },
+        custom,
+        until,
+        apply: { type: "boolean" },
+      },
+      ["sources", "repeat", "until", "apply"],
+    ),
+    false,
+  ],
+  [
     "create_tasks",
     "Add 1–25 Orbit tasks together. Use local dates and paired start/end times for blocks.",
     obj({ tasks: { type: "array", items: task, minItems: 1, maxItems: 25 } }, [
@@ -93,7 +199,10 @@ export const tools = [
   inputSchema,
   annotations: {
     readOnlyHint,
-    destructiveHint: name === "delete_task" || name === "update_task",
+    destructiveHint:
+      name === "consolidate_tasks" ||
+      name === "delete_task" ||
+      name === "update_task",
     openWorldHint: false,
     idempotentHint: readOnlyHint,
   },
@@ -117,10 +226,10 @@ function validate(x, s) {
       validate(x[k], s.properties[k]);
     }
   } else if (s.type === "array") {
-    check(Array.isArray(x) && x.length >= 1 && x.length <= 25);
+    check(Array.isArray(x) && x.length >= s.minItems && x.length <= s.maxItems);
     x.forEach((v) => validate(v, s.items));
   } else if (s.type === "integer")
-    check(Number.isInteger(x) && x >= 1 && x <= 4);
+    check(Number.isInteger(x) && x >= s.minimum && x <= s.maximum);
   else check(typeof x === "string" && x.length <= (s.maxLength ?? 500));
 }
 function mins(s) {
@@ -135,13 +244,21 @@ const clock = (n) =>
         .map((k) => String(k).padStart(2, "0"))
         .join(":");
 function occurs(t, d) {
+  if (t.r === 12) return OrbitRepeat.matches(t, d);
   if (!t.d || !d || !t.r) return t.d === d;
-  if (d < t.d) return false;
+  if (d < t.d || (t.until && d > t.until)) return false;
   const day = new Date(d),
     w = day.getUTCDay(),
     delta = (Date.parse(d) - Date.parse(t.d)) / 86400000;
   const last = new Date(d);
   last.setUTCMonth(day.getUTCMonth() + 1, 0);
+  const months =
+    (+d.slice(0, 4) - +t.d.slice(0, 4)) * 12 +
+    +d.slice(5, 7) -
+    +t.d.slice(5, 7);
+  const anniversary =
+    day.getUTCDate() ===
+    Math.min(new Date(t.d).getUTCDate(), last.getUTCDate());
   return [
     false,
     true,
@@ -152,6 +269,10 @@ function occurs(t, d) {
       Math.min(new Date(t.d).getUTCDate(), last.getUTCDate()),
     [1, 3, 5].includes(w),
     [2, 4].includes(w),
+    delta % 14 === 0,
+    anniversary && months % 3 === 0,
+    anniversary && months % 12 === 0,
+    w === 6 || w === 0,
   ][t.r];
 }
 const show = (t, date = t.d) => ({
@@ -159,6 +280,10 @@ const show = (t, date = t.d) => ({
   title: t.name,
   version: [date, t.rev, t.state?.rev ?? 0].join(":"),
   recurring: !!t.r,
+  repeat: rules[t.r],
+  ...(t.r === 12 ? { custom: t.custom, count: t.count ?? null } : {}),
+  seriesStart: t.r ? t.d : null,
+  until: t.until || null,
   done: !!t.state?.done,
   date: date || null,
   start: clock(t.start),
@@ -181,6 +306,74 @@ export async function run(store, name, a) {
     );
     if (!result.modified)
       throw Error("Concurrent edit. Read tasks again before retrying.");
+  }
+  if (name === "consolidate_tasks") {
+    const records = new Map(rows.map((t) => [t.id, t]));
+    const flagged = new Set(
+      rows.filter((t) => t.id.includes("@")).map((t) => t.id.split("@")[0]),
+    );
+    const group = a.sources
+      .map(({ id, version }) => {
+        const t = records.get(id);
+        if (
+          !t ||
+          t.deleted ||
+          !t.d ||
+          t.r ||
+          flagged.has(id) ||
+          show(t).version !== version
+        )
+          throw Error("Task changed or unavailable. Read tasks again.");
+        return t;
+      })
+      .sort((x, y) => x.d.localeCompare(y.d));
+    const first = group[0],
+      last = group.at(-1),
+      series = {
+        ...first,
+        r: rules.indexOf(a.repeat),
+        until: a.until,
+        rev: Math.max(Date.now() * 1024, first.rev + 1),
+      };
+    applyRule(series, a);
+    check(valid(series) && (!series.until || series.until >= last.d));
+    check(
+      group.every((t) =>
+        ["name", "start", "end", "tag", "p", "alert"].every(
+          (k) => t[k] === first[k],
+        ),
+      ),
+    );
+    check(Date.parse(last.d) - Date.parse(first.d) <= 86400000 * 36600);
+    let count = 0;
+    for (
+      let ms = Date.parse(first.d);
+      ms <= Date.parse(last.d);
+      ms += 86400000
+    ) {
+      const day = new Date(ms).toISOString().slice(0, 10);
+      if (occurs(series, day)) check(group[count++]?.d === day);
+    }
+    check(count === group.length);
+    if (a.apply) {
+      records.set(first.id, series);
+      for (const t of group.slice(1)) {
+        const marker = {
+          id: t.id,
+          deleted: true,
+          rev: Math.max(Date.now() * 1024, t.rev + 1),
+        };
+        check(valid(marker));
+        records.set(t.id, marker);
+      }
+      await save([...records.values()]);
+    }
+    return {
+      applied: a.apply,
+      count,
+      series: show(series),
+      lastSourceDate: last.d,
+    };
   }
   if (name === "update_task" || name === "delete_task") {
     const records = new Map(rows.map((t) => [t.id, t]));
@@ -247,7 +440,9 @@ export async function run(store, name, a) {
     const next = { ...t };
     if (detach) {
       put({ id: key, done: false, skip: true });
-      Object.assign(next, { id: randomUUID(), d, r: 0 });
+      delete next.custom;
+      delete next.count;
+      Object.assign(next, { id: randomUUID(), d, r: 0, until: "" });
     }
     if (c.title !== undefined) next.name = c.title.trim();
     if (c.tag !== undefined) next.tag = c.tag;
@@ -257,11 +452,21 @@ export async function run(store, name, a) {
       Object.assign(next, { start: -1, end: -1, alert: -1 });
     if (c.start !== undefined)
       Object.assign(next, { start: mins(c.start), end: mins(c.end) });
+    if (
+      ["repeat", "until", "custom", "count"].some((k) => Object.hasOwn(c, k))
+    ) {
+      check(!detach);
+      applyRule(next, c);
+      check(valid(next) && occurs(next, next.d));
+    }
     const saved = put(next),
-      day = series ? d : saved.d,
+      day = series && occurs(saved, d) ? d : saved.d,
       newKey = saved.id + "@" + day;
     let flag = records.get(newKey);
-    if (c.done !== undefined || (newKey !== key && (flag || state?.done))) {
+    if (
+      !series &&
+      (c.done !== undefined || (newKey !== key && (flag || state?.done)))
+    ) {
       flag = put({ id: newKey, done: c.done ?? !!state?.done, skip: false });
     }
     await commit();
@@ -277,11 +482,13 @@ export async function run(store, name, a) {
         start: mins(x.start),
         end: mins(x.end),
         p: x.priority ?? 4,
-        r: 0,
+        r: rules.indexOf(x.repeat ?? "once"),
+        until: x.until ?? "",
         tag: x.tag ?? "",
         alert: -1,
       };
-      check(valid(t));
+      applyRule(t, x);
+      check(valid(t) && occurs(t, t.d));
       return t;
     });
     await save(rows.concat(added));

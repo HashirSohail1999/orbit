@@ -1,3 +1,4 @@
+import "../web/recurrence.js";
 const day = (s) =>
   typeof s === "string" &&
   (!s ||
@@ -31,7 +32,11 @@ export function valid(x) {
         day(x.d) &&
         (x.alert === undefined || int(x.alert, -1, 1440)) &&
         int(x.p, 1, 4) &&
-        int(x.r, 0, 7) &&
+        int(x.r, 0, 12) &&
+        OrbitRepeat.valid(x) &&
+        (x.until === undefined ||
+          x.until === "" ||
+          (x.r > 0 && day(x.until) && x.until >= x.d)) &&
         ((x.start === -1 && x.end === -1) ||
           (int(x.start, 0, 1439) && int(x.end, x.start + 1, 1440))) &&
         (x.d || (x.r === 0 && x.start === -1))))

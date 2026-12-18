@@ -29,6 +29,7 @@ function device() {
     },
   });
   let run = (s) => vm.runInContext(s, context);
+  run(fs.readFileSync("web/recurrence.js", "utf8"));
   run(code);
   context.store = store;
   run(

@@ -7,11 +7,13 @@ import org.json.*;
 
 class Task {
   String id = UUID.randomUUID().toString(), name = "", tag = "", repeat = "Once";
-  LocalDate date;
+  LocalDate date, until;
+  JSONObject custom;
   int start = -1, mins = 60, priority = 4, alert = -1;
   boolean remote = false;
   static final String[] rules = {
-    "Once", "Daily", "Weekdays", "Weekly", "Every 2 days", "Monthly", "Mon Wed Fri", "Tue Thu"
+    "Once", "Daily", "Weekdays", "Weekly", "Every 2 days", "Monthly", "Mon Wed Fri", "Tue Thu",
+    "Every 2 weeks", "Quarterly", "Yearly", "Weekends", "Custom"
   };
 
   Task(LocalDate d) {
@@ -27,6 +29,8 @@ class Task {
     mins = o.getInt("mins");
     priority = o.getInt("priority");
     repeat = o.getString("repeat");
+    custom = o.optJSONObject("custom");
+    if (!o.optString("until").isEmpty()) until = LocalDate.parse(o.getString("until"));
     alert = o.optInt("alert", -1);
   }
 
@@ -40,14 +44,18 @@ class Task {
         .put("mins", mins)
         .put("priority", priority)
         .put("repeat", repeat)
+        .put("custom", custom)
+        .put("until", until == null ? "" : until.toString())
         .put("alert", alert);
   }
 
   boolean on(LocalDate d) {
     if (date == null || d == null) return date == d;
-    if (d.isBefore(date)) return false;
+    if (d.isBefore(date) || (until != null && d.isAfter(until))) return false;
     int w = d.getDayOfWeek().getValue();
     switch (repeat) {
+      case "Custom":
+        return customOn(d);
       case "Daily":
         return true;
       case "Weekdays":
@@ -56,6 +64,15 @@ class Task {
         return date.getDayOfWeek() == d.getDayOfWeek();
       case "Every 2 days":
         return (d.toEpochDay() - date.toEpochDay()) % 2 == 0;
+      case "Every 2 weeks":
+        return (d.toEpochDay() - date.toEpochDay()) % 14 == 0;
+      case "Weekends":
+        return w >= 6;
+      case "Quarterly":
+      case "Yearly":
+        int months = (d.getYear()-date.getYear())*12+d.getMonthValue()-date.getMonthValue();
+        return months % (repeat.equals("Yearly") ? 12 : 3) == 0
+            && d.getDayOfMonth() == Math.min(date.getDayOfMonth(), d.lengthOfMonth());
       case "Monthly":
         return d.getDayOfMonth() == Math.min(date.getDayOfMonth(), d.lengthOfMonth());
       case "Mon Wed Fri":
@@ -64,6 +81,37 @@ class Task {
         return w == 2 || w == 4;
       default:
         return d.equals(date);
+    }
+  }
+
+  boolean customOn(LocalDate d) {
+    if (custom == null) return false;
+    int n = custom.optInt("interval", 0);
+    if (n < 1) return false;
+    long delta = d.toEpochDay() - date.toEpochDay();
+    String day = d.getDayOfWeek().name().substring(0, 2);
+    switch (custom.optString("unit")) {
+      case "day": return delta % n == 0;
+      case "week":
+        if (((delta + date.getDayOfWeek().getValue() - 1) / 7) % n != 0) return false;
+        JSONArray days = custom.optJSONArray("days");
+        if (days != null) for (int i=0; i<days.length(); i++)
+          if (day.equals(days.optString(i))) return true;
+        return false;
+      case "year":
+        return (d.getYear()-date.getYear()) % n == 0 && d.getMonth()==date.getMonth()
+            && d.getDayOfMonth()==date.getDayOfMonth();
+      case "month":
+        int months = (d.getYear()-date.getYear())*12+d.getMonthValue()-date.getMonthValue();
+        if (months % n != 0) return false;
+        String pat = custom.optString("pattern","date");
+        if ("date".equals(pat)) return d.getDayOfMonth()==date.getDayOfMonth();
+        if ("last_day".equals(pat)) return d.getDayOfMonth()==d.lengthOfMonth();
+        if (!day.equals(custom.optString("weekday"))) return false;
+        if ("last".equals(pat)) return d.getDayOfMonth()+7>d.lengthOfMonth();
+        return Arrays.asList("first","second","third","fourth","fifth").indexOf(pat)
+            == (d.getDayOfMonth()-1)/7;
+      default: return false;
     }
   }
 
