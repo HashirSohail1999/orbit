@@ -13,8 +13,30 @@ import java.util.*;
 public class Board extends AppWidgetProvider {
   static final int lime = 0xffbef77f, white = 0xffeeeeee, muted = 0xffa0a5aa, dim = 0xff26282b;
 
+  static final List<String> shades = Arrays.asList("sky", "violet", "coral", "gold", "aqua", "peach", "green", "rose", "iris", "pink", "slate");
+  static final int[] inks = {0xff82bdff, 0xffc19aff, 0xffff897b, 0xffffd071, 0xff58ddcf, 0xffffa86f, 0xff8ce3a2, 0xffff90b7, 0xff999fff, 0xffef9bee, 0xffa8b8ce};
+  static final int[] order = {8, 9, 7, 1, 2, 3, 4, 5, 6, 0};
+  static final java.util.regex.Pattern[] keywords = {
+    java.util.regex.Pattern.compile("(^|[^a-z])(?:pay\\b|fees|tax|invoice|rent|payment|rechnung|anmudling|anmeldung|bills)"),
+    java.util.regex.Pattern.compile("(^|[^a-z])(?:birthday|bday|geburtstag|anniversary|party)"),
+    java.util.regex.Pattern.compile("(^|[^a-z])(?:exam|test \\d|quiz|deadline|paper|klausur|pr\u00fcfung|submission|register|abgabe)"),
+    java.util.regex.Pattern.compile("(^|[^a-z])(?:preprep|prep|study|homework|h\\.?w\\b|exercise|review|catchup|notes|revision|lernen|hausaufgabe|assignment)"),
+    java.util.regex.Pattern.compile("(^|[^a-z])(?:gym|workout|fitness|dead\\s*lift|back\\s*day|chest day|arm day|leg day|cardio|training|running|sport|cycling)"),
+    java.util.regex.Pattern.compile("(^|[^a-z])(?:wake\\s*up|alarm|morning|aufstehen|breakfast|sleep)"),
+    java.util.regex.Pattern.compile("(^|[^a-z])(?:vitamin|asphagol|psyllium|tablet|medicine|doctor|health|arzt|supplement)"),
+    java.util.regex.Pattern.compile("(^|[^a-z])(?:wash|laundry|clean|supplies|lidl|shop|grocer|chores|clothes|w\u00e4sche|einkauf|home\\b)"),
+    java.util.regex.Pattern.compile("(^|[^a-z])(?:call|family|friends|ghar|personal|anrufen|meeting|meetup)"),
+    java.util.regex.Pattern.compile("(^|[^a-z])(?:class|lecture|seminar|university|uni|vorlesung|lab|mathematical methods|german a|zhg|computing at scale|data mining|languages of artificial|continuous optimization)")
+  };
+
   static int color(Task t) {
-    return new int[] {lime, 0xffff8c81, 0xffffc471, 0xffbdaaff, 0xff8ad9f8}[t.priority];
+    int selected = shades.indexOf(t.color);
+    if (selected >= 0) return inks[selected];
+    String tag = t.tag.trim().toLowerCase(Locale.ROOT);
+    boolean useTag = !tag.isEmpty() && !tag.equals("google calendar") && !tag.equals("google tasks");
+    String text = useTag ? tag : t.name.toLowerCase(Locale.ROOT);
+    for (int i=0;i<keywords.length;i++) if (keywords[i].matcher(text).find()) return inks[order[i]];
+    return inks[useTag ? (int)((tag.hashCode() & 0xffffffffL) % 10) : 10];
   }
 
   static String fmt(LocalDate d, String s) {

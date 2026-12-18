@@ -7,6 +7,7 @@ import org.json.*;
 
 class Task {
   String id = UUID.randomUUID().toString(), name = "", tag = "", repeat = "Once";
+  String color="auto";
   LocalDate date, until;
   JSONObject custom;
   int start = -1, mins = 60, priority = 4, alert = -1;
@@ -23,6 +24,7 @@ class Task {
   Task(JSONObject o) throws JSONException {
     id = o.getString("id");
     name = o.getString("name");
+    color = o.optString("color","auto");
     tag = o.optString("tag");
     date = o.getString("date").isEmpty() ? null : LocalDate.parse(o.getString("date"));
     start = o.getInt("start");
@@ -38,6 +40,7 @@ class Task {
     return new JSONObject()
         .put("id", id)
         .put("name", name)
+        .put("color",color)
         .put("tag", tag)
         .put("date", date == null ? "" : date.toString())
         .put("start", start)

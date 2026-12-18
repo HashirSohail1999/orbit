@@ -76,7 +76,7 @@ const items = (d) =>
       .filter((t) => occurs(t, d) && !records.get(key(t, d))?.skip)
       .sort((a, b) => a.start - b.start),
   key = (t, d) => t.id + "@" + d,
-  col = (t, d) => (done.has(key(t, d)) ? "#777" : colors[t.p]);
+  col = (t, d) => (done.has(key(t, d)) ? "#899094" : palette[tone(t)][0]);
 function move(w, n) {
   let d = w ? wd : date,
     m = w ? wm : mode == 2;
@@ -90,135 +90,367 @@ function move(w, n) {
   else date = d;
   render();
 }
+const inWindow = (query) =>
+  typeof matchMedia === "function" && matchMedia(query).matches;
+let pinned = true,
+  overlay = false;
+function agendaVisible() {
+  return (
+    inWindow("(max-width:760px)") ||
+    (inWindow("(max-width:1179px)") ? overlay : pinned)
+  );
+}
+function flipAgenda() {
+  if (inWindow("(max-width:1179px)")) overlay = !overlay;
+  else pinned = !pinned;
+  render();
+}
 function selectDay(d, w) {
   date = d;
   if (w) mode = wm ? 2 : 1;
+  if (!inWindow("(max-width:760px)")) {
+    if (inWindow("(max-width:1179px)")) overlay = true;
+    else pinned = true;
+  }
   render();
-  $("#area").scrollTop = 0;
+  $("#agenda").scrollTop = 0;
 }
-function grid(d, m, w = false) {
-  let a = mon(m ? d.slice(0, 8) + "01" : d),
+function currentDay() {
+  date = now;
+  if (mode === 3) mode = 1;
+  render();
+}
+const lineIcon = (path) =>
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
+function toolbar(title, calendar = true) {
+  return `<div class="datebar"><button class="range" onclick="chooseDate()">${title}${lineIcon("m7 10 5 5 5-5")}</button><div class="pager"><button aria-label="Previous" onclick="move(false,-1)">${lineIcon("m14 6-6 6 6 6")}</button><button onclick="currentDay()">Today</button><button aria-label="Next" onclick="move(false,1)">${lineIcon("m10 6 6 6-6 6")}</button></div>${calendar ? '<button class="drawer" aria-label="Toggle agenda" aria-pressed="' + agendaVisible() + '" onclick="flipAgenda()">' + lineIcon("M3 5h18v14H3z M15 5v14") + "Agenda</button>" : ""}</div>`;
+}
+if (typeof matchMedia === "function") {
+  for (const query of ["(max-width:1179px)", "(max-width:760px)"])
+    matchMedia(query).addEventListener?.("change", () => {
+      overlay = false;
+      if (tasks) render();
+    });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && overlay && !modal.open) {
+      overlay = false;
+      render();
+    }
+  });
+}
+const palette = {
+  sky: [
+    "#82bdff",
+    "Classes",
+    "class|lecture|seminar|university|uni|vorlesung|lab|mathematical methods|german a|zhg|computing at scale|data mining|languages of artificial|continuous optimization",
+  ],
+  violet: [
+    "#c19aff",
+    "Study",
+    "preprep|prep|study|homework|h\\.?w\\b|exercise|review|catchup|notes|revision|lernen|hausaufgabe|assignment",
+  ],
+  coral: [
+    "#ff897b",
+    "Training",
+    "gym|workout|fitness|dead\\s*lift|back\\s*day|chest day|arm day|leg day|cardio|training|running|sport|cycling",
+  ],
+  gold: [
+    "#ffd071",
+    "Routine",
+    "wake\\s*up|alarm|morning|aufstehen|breakfast|sleep",
+  ],
+  aqua: [
+    "#58ddcf",
+    "Health",
+    "vitamin|asphagol|psyllium|tablet|medicine|doctor|health|arzt|supplement",
+  ],
+  peach: [
+    "#ffa86f",
+    "Home",
+    "wash|laundry|clean|supplies|lidl|shop|grocer|chores|clothes|wäsche|einkauf|home\\b",
+  ],
+  green: [
+    "#8ce3a2",
+    "Personal",
+    "call|family|friends|ghar|personal|anrufen|meeting|meetup",
+  ],
+  rose: [
+    "#ff90b7",
+    "Deadlines",
+    "exam|test \\d|quiz|deadline|paper|klausur|prüfung|submission|register|abgabe",
+  ],
+  iris: [
+    "#999fff",
+    "Bills",
+    "pay\\b|fees|tax|invoice|rent|payment|rechnung|anmudling|anmeldung|bills",
+  ],
+  pink: [
+    "#ef9bee",
+    "Celebrations",
+    "birthday|bday|geburtstag|anniversary|party",
+  ],
+  slate: ["#a8b8ce", "Other", ""],
+};
+const tones = Object.keys(palette),
+  rank = [
+    "iris",
+    "pink",
+    "rose",
+    "violet",
+    "coral",
+    "gold",
+    "aqua",
+    "peach",
+    "green",
+    "sky",
+  ];
+function autoTone(t) {
+  const tag = (t.tag || "").toLowerCase().trim();
+  const match = (s) =>
+    rank.find((k) =>
+      new RegExp("(^|[^a-z])(?:" + palette[k][2] + ")", "i").test(s),
+    );
+  if (tag && !["google calendar", "google tasks"].includes(tag)) {
+    const known = match(tag);
+    if (known) return known;
+    let h = 0;
+    for (let i = 0; i < tag.length; i++)
+      h = (Math.imul(h, 31) + tag.charCodeAt(i)) | 0;
+    return tones[(h >>> 0) % 10];
+  }
+  return match(t.name) || "slate";
+}
+function tone(t) {
+  return tones.includes(t.color) ? t.color : autoTone(t);
+}
+let finish = "soft";
+try {
+  finish =
+    localStorage.getItem("orbit-appearance") === "vivid" ? "vivid" : "soft";
+} catch {}
+function appearance() {
+  popup(
+    '<h2>Calendar colors</h2><p>Choose the contrast on this device. Task colors sync across your devices.</p><div class="looks">' +
+      ["soft", "vivid"]
+        .map(
+          (k) =>
+            '<button class="' +
+            k +
+            '" aria-pressed="' +
+            (k === finish) +
+            '" onclick="setFinish(\'' +
+            k +
+            '\')"><i style="--ink:#82bdff">Lecture</i><i style="--ink:#c19aff">Study</i>' +
+            (k === "soft" ? "Soft" : "Vivid") +
+            "</button>",
+        )
+        .join("") +
+      '</div><h3>Automatic colors</h3><div class="keyList">' +
+      tones
+        .map(
+          (k) =>
+            '<span style="--ink:' +
+            palette[k][0] +
+            '">' +
+            palette[k][1] +
+            "</span>",
+        )
+        .join("") +
+      '</div><p>Matching categories come first. Other tags get a consistent color. Imported tasks use title keywords. Pick a color in Details to override it.</p><button class="primary" onclick="modal.close()">Done</button>',
+  );
+}
+function setFinish(k) {
+  finish = k;
+  try {
+    localStorage.setItem("orbit-appearance", k);
+  } catch {}
+  render();
+  appearance();
+}
+function swatches(t) {
+  return (
+    '<fieldset class="swatches"><legend>Task color</legend>' +
+    ["auto", ...tones]
+      .map(
+        (k) =>
+          '<label title="' +
+          (k === "auto" ? "Automatic" : k) +
+          '"><input type="radio" name="shade" value="' +
+          k +
+          '" ' +
+          ((t.color || "auto") === k ? "checked" : "") +
+          ' aria-label="' +
+          k +
+          '"><i style="--ink:' +
+          (palette[k]?.[0] || "transparent") +
+          '">' +
+          (k === "auto" ? "Auto" : "") +
+          "</i></label>",
+      )
+      .join("") +
+    "</fieldset>"
+  );
+}
+function parts(t) {
+  return t.name.split(/\s*📍\s*/);
+}
+function agendaRow(t, d) {
+  const i = tasks.indexOf(t),
+    yes = done.has(key(t, d)),
+    [title, room] = parts(t),
+    when =
+      t.start < 0
+        ? d
+          ? "All day"
+          : "Inbox"
+        : clock(t.start) + " – " + clock(t.end);
+  const info = [
+    when,
+    room,
+    t.tag && !/^google (tasks|calendar)$/i.test(t.tag) ? "#" + t.tag : "",
+  ].filter(Boolean);
+  const repeat = t.r === 12 ? OrbitRepeat.label(t.custom) : rules[t.r];
+  return `<div class="row ${yes ? "finished" : ""}" style="--ink:${col(t, d)}"><button class="tick" aria-label="Toggle completion of ${esc(title)}" aria-pressed="${yes}" onclick="toggle(${i})"><i>${yes ? "✓" : ""}</i></button><button class="info" onclick="edit(${i},true)" title="${esc(t.name)}"><strong>${esc(title)}</strong><span>${info.map(esc).join(" · ")}</span></button><div class="marks">${t.p < 4 ? '<em style="color:' + colors[t.p] + '">P' + t.p + "</em>" : ""}${t.r ? '<span title="' + esc(repeat + (t.until ? " through " + t.until : "")) + '" aria-label="' + esc(repeat) + '">' + lineIcon("M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3") + "</span>" : ""}</div></div>`;
+}
+// Assign stable columns to each connected group of overlapping time intervals.
+function columns(list) {
+  const result = [];
+  let end = -1,
+    lanes = [],
+    group = [];
+  function flush() {
+    for (const item of group) item.total = lanes.length;
+    lanes = [];
+    group = [];
+  }
+  for (const t of list) {
+    if (t.start < 0) continue;
+    if (t.start >= end) flush();
+    let j = lanes.findIndex((x) => x <= t.start);
+    if (j < 0) j = lanes.length;
+    lanes[j] = t.end;
+    end = Math.max(t.end, end);
+    let item = { t, j };
+    group.push(item);
+    result.push(item);
+  }
+  flush();
+  return result;
+}
+function grid(d, m) {
+  const a = mon(m ? d.slice(0, 8) + "01" : d),
     days = Array.from({ length: m ? 42 : 7 }, (_, i) => plus(a, i)),
-    label = m
+    lists = days.map(items);
+  const all = lists.flat(),
+    timed = all.filter((t) => t.start >= 0),
+    lo = Math.min(7, ...timed.map((t) => Math.floor(t.start / 60))),
+    hi = Math.max(21, ...timed.map((t) => Math.ceil(t.end / 60)));
+  const pos = (x) => (100 * (x / 60 - lo)) / (hi - lo),
+    head = m
       ? fmt(d, { month: "long", year: "numeric" })
-      : short(a) + " – " + short(days[6]);
-  let s =
-    '<div class=heading><button onclick="move(' +
-    w +
-    ',-1)">‹</button><button onclick="' +
-    (w ? "wd=now;render()" : "chooseDate()") +
-    '">' +
-    label +
-    '</button><button onclick="move(' +
-    w +
-    ',1)">›</button>' +
-    (w
-      ? '<button onclick="wm=!wm;render()">' +
-        (m ? "Week" : "Month") +
-        '</button><button onclick="edit(null,false,wd)">＋</button>'
-      : "") +
-    "</div>";
-  let all = days.flatMap(items).filter((t) => t.start >= 0),
-    lo = Math.min(7, ...all.map((t) => Math.floor(t.start / 60))),
-    hi = Math.max(21, ...all.map((t) => Math.ceil(t.end / 60))),
-    pos = (t) => (100 * (t / 60 - lo)) / (hi - lo);
+      : a.slice(0, 7) === days[6].slice(0, 7)
+        ? as(a).getDate() +
+          " – " +
+          as(days[6]).getDate() +
+          " " +
+          fmt(a, { month: "long", year: "numeric" })
+        : short(a) + " – " + short(days[6]) + " " + days[6].slice(0, 4);
+  let s = toolbar(head);
+  const dayClass = (day) =>
+    (day === now ? " today" : "") + (day === d ? " selected" : "");
+  const pick = (day) => `onclick="selectDay('${day}',false)"`;
+  const chip = (t, day) =>
+    `<span class="chip" style="--ink:${col(t, day)}" title="${esc(t.name)}">${esc(parts(t)[0])}</span>`;
+  const anyAll = all.some((t) => t.start < 0);
   s +=
     '<div class="grid ' +
-    (m ? "" : "week") +
+    (m ? "month" : "week") +
     '" style="--n:' +
     (hi - lo) +
     '">' +
-    (m ? "" : "<i></i>");
-  for (let day of days.slice(0, 7)) {
-    let t = items(day).find((t) => t.start < 0);
-    s +=
-      '<button class="day ' +
-      (day == now ? "today " : "") +
-      (day == d ? "selected" : "") +
-      '" onclick="selectDay(\'' +
-      day +
-      "'," +
-      w +
-      ')">' +
-      fmt(day, { weekday: "short" }) +
-      (m
-        ? ""
-        : "<b>" +
-          as(day).getDate() +
-          "</b><span class=all>" +
-          (t ? esc(t.name) : "") +
-          "</span>") +
-      "</button>";
+    (m ? "" : '<i class="corner"></i>');
+  for (const [i, day] of days.slice(0, 7).entries()) {
+    const name = fmt(day, { weekday: "short" });
+    if (m) {
+      s += '<div class="weekday">' + name + "</div>";
+      continue;
+    }
+    s += `<button class="day${dayClass(day)}" ${pick(day)}>${name}<b>${as(day).getDate()}</b></button>`;
   }
   if (!m) {
-    s += "<div class=hours>";
-    for (let h = lo; h < hi; h += 2)
-      s += '<span style="top:' + pos(h * 60) + '%">' + pad(h) + "</span>";
-    s += "</div>";
-  }
-  for (let day of days) {
-    let list = items(day);
-    s +=
-      '<button aria-label="' +
-      day +
-      '" class="' +
-      (m ? "day cell " : "lane ") +
-      (day === now ? "today " : "") +
-      (day === d ? "selected " : "") +
-      (m && day.slice(0, 7) != d.slice(0, 7) ? "off" : "") +
-      '" onclick="selectDay(\'' +
-      day +
-      "'," +
-      w +
-      ')">';
-    if (m)
+    if (anyAll)
       s +=
-        "<b>" +
-        as(day).getDate() +
-        "</b>" +
-        list
-          .slice(0, 3)
+        '<div class="alabel">All day</div>' +
+        days
           .map(
-            (t, i) =>
-              '<span style="color:' +
-              col(t, day) +
-              '">' +
-              (i == 2 && list.length > 3
-                ? "+" + (list.length - 2) + " more"
-                : esc(t.name)) +
-              "</span>",
+            (day, i) =>
+              '<button class="allday" ' +
+              pick(day) +
+              ">" +
+              lists[i]
+                .filter((t) => t.start < 0)
+                .map((t) => chip(t, day))
+                .join("") +
+              "</button>",
           )
           .join("");
-    else
-      for (let t of list.filter((x) => x.start >= 0)) {
-        let group = list.filter((x) => x.start < t.end && x.end > t.start),
-          width = 100 / group.length;
-        s +=
-          '<span class=block title="' +
-          esc(t.name) +
-          " " +
-          clock(t.start) +
-          '" style="background:' +
-          col(t, day) +
-          ";top:" +
-          pos(t.start) +
-          "%;height:" +
-          (((t.end - t.start) / 60) * 100) / (hi - lo) +
-          "%;width:" +
-          width +
-          "%;left:" +
-          width * group.indexOf(t) +
-          '%">' +
-          esc(t.name) +
-          (t.end - t.start >= 120 ? "<br>" + clock(t.start) : "") +
-          "</span>";
-      }
-    s += "</button>";
+    s += "<div class=hours>";
+    for (let h = lo; h < hi; h++)
+      s += '<span style="top:' + pos(h * 60) + '%">' + pad(h) + ":00</span>";
+    s += "</div>";
+  }
+  for (const [i, day] of days.entries()) {
+    const list = lists[i],
+      cls = dayClass(day);
+    if (m) {
+      const sorted = [...list].sort((a, b) => a.p - b.p || a.start - b.start);
+      s += `<button aria-label="${day}, ${list.length} tasks" class="day cell${cls}${day.slice(0, 7) !== d.slice(0, 7) ? " off" : ""}" ${pick(day)}><b>${as(day).getDate()}</b>${sorted
+        .slice(0, 3)
+        .map((t) => chip(t, day))
+        .join(
+          "",
+        )}${list.length > 3 ? "<small>+" + (list.length - 3) + " more</small>" : ""}</button>`;
+      continue;
+    }
+    s += `<div class="lane${cls}" ${pick(day)}>`;
+    const blocks = columns(list);
+    for (const { t, j, total } of blocks) {
+      const height = pos(t.end) - pos(t.start),
+        w = 100 / total,
+        dur = t.end - t.start,
+        [title, room] = parts(t);
+      const time = clock(t.start) + " – " + clock(t.end);
+      const next = blocks.find(
+        (b) =>
+          b.t.start >= t.end &&
+          b.j / b.total < (j + 1) / total &&
+          (b.j + 1) / b.total > j / total,
+      );
+      const limit = next
+        ? pos(next.t.start) - pos(t.start)
+        : 100 - pos(t.start);
+      s += `<button class="block ${dur < 40 ? "brief" : dur < 75 ? "shortBlock" : ""} ${done.has(key(t, day)) ? "finished" : ""}" title="${esc(t.name)} · ${time}" aria-label="${esc(t.name)} ${time}" onclick="event.stopPropagation();date='${day}';render();edit(${tasks.indexOf(t)},true,date)" style="--ink:${col(t, day)};top:${pos(t.start)}%;--compact:min(${limit}%,max(6px,${height}%));height:min(${limit}%,max(24px,${height}%));width:calc(${w}% - 5px);left:calc(${j * w}% + 2.5px)"><strong>${esc(title)}</strong>${dur >= 40 ? "<time>" + time + "</time>" : ""}${room ? "<small>" + esc(room) + "</small>" : ""}</button>`;
+    }
+    if (day === now) {
+      const n = new Date(),
+        y = pos(n.getHours() * 60 + n.getMinutes());
+      if (y >= 0 && y <= 100)
+        s += '<i class="needle" style="top:' + y + '%"></i>';
+    }
+    s += "</div>";
   }
   return s + "</div>";
 }
 const drafts = new Map();
 function render() {
+  $("#area").className =
+    finish + ((mode === 1 || mode === 2) && agendaVisible() ? " expanded" : "");
+  const lastScroll = $(".grid")?.scrollTop || 0;
+  const oldAgenda = $("#agenda");
+  const keepScroll =
+    oldAgenda?.dataset?.selected === date + "-" + mode
+      ? oldAgenda.scrollTop
+      : 0;
   const previous = $("#captureInput"),
     retain =
       previous &&
@@ -228,9 +460,11 @@ function render() {
   $("nav").innerHTML = ["Day", "Week", "Month", "Inbox"]
     .map(
       (n, i) =>
-        '<button class="' +
+        '<button aria-pressed="' +
+        (i === mode) +
+        '" class="' +
         (i === mode ? "active" : "") +
-        '" onclick="mode=' +
+        '" onclick="overlay=false;mode=' +
         i +
         ';render()">' +
         n +
@@ -241,77 +475,42 @@ function render() {
     list = items(d),
     open = list.filter((t) => !done.has(key(t, d))),
     mins = open.reduce((n, t) => n + t.end - t.start, 0);
-  let s =
-    mode == 1 || mode == 2
-      ? grid(d, mode == 2)
-      : mode == 0
-        ? '<div class=heading><button onclick="move(false,-1)">‹</button><button onclick="chooseDate()">' +
-          short(d) +
-          " " +
-          d.slice(0, 4) +
-          '</button><button onclick="move(false,1)">›</button></div>'
-        : "";
-  s =
-    (mode === 1 || mode === 2
-      ? "<div id=schedule>" + s + "</div><div id=agenda>"
-      : "<div id=agenda class=wide>" + s) +
-    "<h2>" +
-    (d
-      ? fmt(d, { weekday: "long", day: "numeric", month: "long" })
-      : "Unscheduled") +
-    "</h2><small>" +
-    (list.length
-      ? list.length -
-        open.length +
-        " of " +
-        list.length +
-        " done" +
-        (mins
-          ? " &nbsp; · &nbsp; " +
-            Math.floor(mins / 60) +
-            "h " +
-            (mins % 60) +
-            "m planned"
-          : "")
-      : "No tasks yet. Type below and press Enter to add one.") +
-    "</small>";
-  for (let t of list) {
-    let i = tasks.indexOf(t),
-      yes = done.has(key(t, d));
+  const calendar = mode === 1 || mode === 2,
+    finished = list.length - open.length;
+  const duration = [
+    mins >= 60 ? Math.floor(mins / 60) + "h" : "",
+    mins % 60 ? (mins % 60) + "m" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  let s = calendar
+    ? '<div id="schedule">' +
+      grid(d, mode === 2) +
+      '</div><button class="veil" aria-label="Dismiss agenda" onclick="flipAgenda()"></button><div id="agenda">'
+    : '<div id="agenda" class="wide">' +
+      (mode === 0
+        ? toolbar(fmt(d, { month: "long", year: "numeric" }), false)
+        : "");
+  const heading = d
+    ? fmt(d, { weekday: "long", day: "numeric", month: "short" })
+    : "Inbox";
+  s += `<div class="agendaHead"><div><h2>${heading}</h2><small>${list.length ? finished + " of " + list.length + " done" + (duration ? " · " + duration + " left" : "") : "Nothing scheduled"}</small></div>${calendar ? '<button aria-label="Close agenda" class="closePane" onclick="flipAgenda()">' + lineIcon("M6 6l12 12M6 18 18 6") + "</button>" : ""}</div>`;
+  if (list.length)
     s +=
-      '<div class=row><button aria-label="Toggle completion" style="color:' +
-      (yes ? "var(--g)" : colors[t.p]) +
-      '" onclick="toggle(' +
-      i +
-      ')">' +
-      (yes ? "✓" : "○") +
-      '</button><button onclick="edit(' +
-      i +
-      ',true)">' +
-      (yes ? "<s>" : "") +
-      esc(t.name) +
-      (yes ? "</s>" : "") +
-      '<span style="color:' +
-      colors[t.p] +
-      '">' +
-      (t.start < 0
-        ? d
-          ? "All day"
-          : "Inbox"
-        : clock(t.start) + " – " + clock(t.end)) +
-      (t.tag ? " &nbsp; #" + esc(t.tag) : "") +
-      (t.r
-        ? " &nbsp; ↻ " +
-          (t.r === 12 ? OrbitRepeat.label(t.custom) : rules[t.r]) +
-          (t.until ? " · through " + esc(t.until) : "")
-        : "") +
-      "</span></button></div>";
-  }
+      '<div class="progress"><div style="width:' +
+      (100 * finished) / list.length +
+      '%"></div></div>';
+  for (const t of list) s += agendaRow(t, d);
   $("#area").innerHTML =
     s +
     '<form class="capture" id="captureForm"><input aria-label="Add a task" id="captureInput" enterkeyhint="done" autocomplete="off" maxlength="500" placeholder="' +
-    (d ? "Try Gym 25 Dec at 12" : "Add to Inbox") +
+    (d ? "Add a task…" : "Add to Inbox") +
     '" aria-describedby="captureNote"><button type="submit" disabled>Add</button></form><div id="captureNote" role="status"></div></div>';
+  if ($(".grid")) $(".grid").scrollTop = lastScroll;
+  if ($("#agenda")?.dataset) {
+    $("#agenda").dataset.selected = date + "-" + mode;
+    $("#agenda").scrollTop = keepScroll;
+  }
   const field = $("#captureInput"),
     form = $("#captureForm"),
     note = $("#captureNote");
@@ -1306,6 +1505,7 @@ function edit(
             )
             .join("") +
           "</select></label></div>" +
+          swatches(t) +
           repeatPanel(t) +
           "<label>Android reminder · timed tasks<select id=alertLead>" +
           alertOptions(t) +
@@ -1347,6 +1547,7 @@ function edit(
           start: tm("#start"),
           end: tm("#end"),
           tag: $("#tag").value,
+          color: $('input[name="shade"]:checked').value,
 
           p: $("#priority").selectedIndex + 1,
         }
@@ -1625,6 +1826,21 @@ function valid(x) {
         day(x.d) &&
         (x.alert === undefined || int(x.alert, -1, 1440)) &&
         int(x.p, 1, 4) &&
+        (x.color === undefined ||
+          [
+            "auto",
+            "sky",
+            "violet",
+            "coral",
+            "gold",
+            "aqua",
+            "peach",
+            "green",
+            "rose",
+            "iris",
+            "pink",
+            "slate",
+          ].includes(x.color)) &&
         int(x.r, 0, 12) &&
         OrbitRepeat.valid(x) &&
         (x.until === undefined ||

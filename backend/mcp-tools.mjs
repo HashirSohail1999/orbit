@@ -99,6 +99,25 @@ const task = obj(
     start: time,
     end: time,
     tag: { ...str, maxLength: 80 },
+    color: {
+      ...str,
+      enum: [
+        "auto",
+        "sky",
+        "violet",
+        "coral",
+        "gold",
+        "aqua",
+        "peach",
+        "green",
+        "rose",
+        "iris",
+        "pink",
+        "slate",
+      ],
+      description:
+        "Optional color override. Use auto for category and title matching.",
+    },
     priority: { type: "integer", minimum: 1, maximum: 4 },
   },
   ["title"],
@@ -289,6 +308,7 @@ const show = (t, date = t.d) => ({
   start: clock(t.start),
   end: clock(t.end),
   priority: t.p,
+  color: t.color ?? "auto",
   tag: t.tag,
 });
 export async function run(store, name, a) {
@@ -339,7 +359,7 @@ export async function run(store, name, a) {
     check(valid(series) && (!series.until || series.until >= last.d));
     check(
       group.every((t) =>
-        ["name", "start", "end", "tag", "p", "alert"].every(
+        ["name", "start", "end", "tag", "p", "alert", "color"].every(
           (k) => t[k] === first[k],
         ),
       ),
@@ -445,6 +465,7 @@ export async function run(store, name, a) {
       Object.assign(next, { id: randomUUID(), d, r: 0, until: "" });
     }
     if (c.title !== undefined) next.name = c.title.trim();
+    if (c.color !== undefined) next.color = c.color;
     if (c.tag !== undefined) next.tag = c.tag;
     if (c.priority !== undefined) next.p = c.priority;
     if (c.date !== undefined) next.d = c.date;
@@ -485,6 +506,7 @@ export async function run(store, name, a) {
         r: rules.indexOf(x.repeat ?? "once"),
         until: x.until ?? "",
         tag: x.tag ?? "",
+        ...(x.color ? { color: x.color } : {}),
         alert: -1,
       };
       applyRule(t, x);

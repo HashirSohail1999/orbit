@@ -32,6 +32,21 @@ export function valid(x) {
         day(x.d) &&
         (x.alert === undefined || int(x.alert, -1, 1440)) &&
         int(x.p, 1, 4) &&
+        (x.color === undefined ||
+          [
+            "auto",
+            "sky",
+            "violet",
+            "coral",
+            "gold",
+            "aqua",
+            "peach",
+            "green",
+            "rose",
+            "iris",
+            "pink",
+            "slate",
+          ].includes(x.color)) &&
         int(x.r, 0, 12) &&
         OrbitRepeat.valid(x) &&
         (x.until === undefined ||

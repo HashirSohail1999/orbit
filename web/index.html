@@ -6,7 +6,7 @@
   /><title>Orbit Planner</title
   ><meta name="orbit-shell" content="2" /><meta
     name="theme-color"
-    content="#000000"
+    content="#101113"
   /><link rel="manifest" href="/manifest.webmanifest" /><link
     rel="icon"
     href="/192.png"
@@ -14,7 +14,9 @@
   <link rel="stylesheet" href="/styles.css" />
   <section id="gate">
     <form id="signin">
-      <strong style="color: var(--g); letter-spacing: 2px">◉ ORBIT</strong>
+      <strong style="color: var(--g); letter-spacing: 2px"
+        ><span class="orbitIcon"></span>Orbit</strong
+      >
       <h2>Open your planner</h2>
       <p id="loginText">
         Enter the private access key for this Orbit installation.
@@ -34,25 +36,43 @@
   <main>
     <article>
       <header>
-        <strong>◉ ORBIT</strong
-        ><button id="status" onclick="sync()">Connecting</button
-        ><button
-          onclick="
-            date = now;
-            if (mode == 3) mode = 1;
-            render();
-          "
-        >
-          Today</button
-        ><button onclick="settings()">Settings</button>
+        <div class="brand">
+          <strong><span class="orbitIcon"></span>Orbit</strong
+          ><button id="status" onclick="sync()">Connecting</button>
+        </div>
+        <nav aria-label="View"></nav>
+        <div class="actions">
+          <button
+            class="paletteBtn"
+            title="Calendar colors"
+            aria-label="Calendar colors"
+            onclick="appearance()"
+          >
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.6-3.2A2.4 2.4 0 0 1 16.5 14H18a3 3 0 0 0 3-3c0-4.4-4-8-9-8Z"
+              />
+              <g stroke="none" fill="currentColor">
+                <circle cx="7" cy="12" r="1.25" />
+                <circle cx="10" cy="8" r="1.25" />
+                <circle cx="15" cy="8" r="1.25" />
+              </g>
+            </svg>
+          </button>
+          <button onclick="settings()" title="Settings" aria-label="Settings">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 7h6m4 0h8M3 17h10m4 0h4" />
+              <circle cx="11" cy="7" r="2.5" />
+              <circle cx="15" cy="17" r="2.5" />
+            </svg>
+          </button>
+          <button id="newTask" class="primary" onclick="edit()">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Add task
+          </button>
+        </div>
       </header>
-      <nav></nav>
       <section id="area"></section>
       <div id="message" role="status"></div>
-      <footer>
-        <button class="primary" onclick="edit()">＋ &nbsp; Quick add</button
-        ><button onclick="edit(null, true)">Details</button>
-      </footer>
     </article>
   </main>
   <dialog id="modal"></dialog>

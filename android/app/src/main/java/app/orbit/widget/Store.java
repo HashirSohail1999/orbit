@@ -28,6 +28,8 @@ class Store {
         t.custom = o.optJSONObject("custom");
         if (!o.optString("until").isEmpty()) t.until = LocalDate.parse(o.getString("until"));
         t.name = o.getString("name");
+        t.tag = o.optString("tag");
+        t.color = o.optString("color","auto");
         t.alert = o.optInt("alert", 0);
         t.priority = o.getInt("p");
         t.start = o.getInt("start");

@@ -28,6 +28,7 @@ const store = {
 };
 const files = new Map([
   ["/styles.css", "text/css; charset=utf-8"],
+  ["/fonts/Inter.woff2", "font/woff2"],
   ["/recurrence.js", "text/javascript; charset=utf-8"],
   ["/app.js", "text/javascript; charset=utf-8"],
   ["/", "text/html; charset=utf-8"],
