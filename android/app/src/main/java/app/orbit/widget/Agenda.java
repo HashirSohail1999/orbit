@@ -26,7 +26,8 @@ public class Agenda extends RemoteViewsService {
     final Context c;
     final String key;
     final ArrayList<Entry> rows=new ArrayList<>();
-    boolean bubbles;
+    boolean bubbles, multiDay;
+    LocalDate selected;
     static final int[] rings={R.drawable.ring0,R.drawable.ring1,R.drawable.ring2,R.drawable.ring3,R.drawable.ring4,R.drawable.ring5,R.drawable.ring6,R.drawable.ring7,R.drawable.ring8,R.drawable.ring9,R.drawable.ring10};
     static final int[] backgrounds={R.drawable.tone0,R.drawable.tone1,R.drawable.tone2,
       R.drawable.tone3,R.drawable.tone4,R.drawable.tone5,R.drawable.tone6,
@@ -49,6 +50,8 @@ public class Agenda extends RemoteViewsService {
       rows.clear();
       int mode=nav.mode;
       bubbles=nav.bubbles;
+      multiDay=mode!=0;
+      selected=nav.date;
       LocalDate today=nav.today, d=nav.date;
       if(db.p.getLong("sync",0)==0){
         rows.add(new Entry("Open Orbit to sync your planner",false));return;
@@ -79,9 +82,13 @@ public class Agenda extends RemoteViewsService {
         if(mode!=0 && active.isEmpty())continue;
         String heading=Board.fmt(day,"EEEE, d MMM");
         if(mode!=0 && day.equals(today))heading="Today   ·   "+Board.fmt(day,"d MMM");
-        rows.add(new Entry(heading+(active.isEmpty()?"":"   ·   "+active.size()),false));
+        // The fixed date bar already identifies the day. Only group multi-day lists.
+        if (mode != 0) rows.add(new Entry(heading + "   ·   " + active.size(), false));
+        else if (!rows.isEmpty() && !active.isEmpty())
+          rows.add(new Entry(day.equals(today) ? "Today" : heading, false));
         for(Task t:active)rows.add(new Entry(t,day,false,false));
-        if(active.isEmpty())rows.add(new Entry(completed.isEmpty()?"No plans for this day":"No open tasks for this day",false));
+        if (active.isEmpty() && completed.isEmpty())
+          rows.add(new Entry(rows.isEmpty() ? "No plans for this day" : "No tasks due today", false));
       }
       if(!completed.isEmpty()){
         rows.add(new Entry("Completed   ·   "+completed.size(),false));
@@ -108,19 +115,25 @@ public class Agenda extends RemoteViewsService {
       v.setInt(R.id.tile,"setBackgroundResource",card?backgrounds[index]:0);
       v.setViewVisibility(R.id.rule,card?8:0);
       v.setImageViewResource(R.id.tick,item.done?R.drawable.checked:rings[index]);
-      
+
       v.setContentDescription(R.id.tick,(item.done?"Reopen ":"Complete ")+t.name);
       v.setTextViewText(R.id.name,t.name);
       v.setTextColor(R.id.name,item.done?Board.muted:0xfff3f5f6);
       if(item.done){android.text.SpannableString title=new android.text.SpannableString(t.name); title.setSpan(new android.text.style.StrikethroughSpan(),0,title.length(),33);v.setTextViewText(R.id.name,title);}
       String time=t.start<0?"All day":Task.clock(t.start)+"–"+Task.clock(t.start+t.mins);
-      if(item.late||item.done)time=Board.fmt(item.date,"d MMM yyyy")+"  ·  "+time;
+      if(item.late || (item.done && (multiDay || !item.date.equals(selected))))
+        time=Board.fmt(item.date,"d MMM")+"  ·  "+time;
       if(!"Once".equals(t.repeat))time+="  ↻";
       if(!t.tag.isEmpty()&&!t.tag.equalsIgnoreCase("Google Calendar")&&!t.tag.equalsIgnoreCase("Google Tasks"))
         time+="   ·   "+t.tag;
+      if (!t.description.trim().isEmpty()) time += "   ·   Notes";
       v.setTextViewText(R.id.meta,time);
       v.setTextColor(R.id.meta,item.late?0xffff897b:ink);
-      v.setOnClickFillInIntent(R.id.tick,new Intent().putExtra("desired",!item.done).putExtra("task",t.id).putExtra("date",item.date.toString()));
+      Intent row = new Intent().putExtra("task", t.id).putExtra("date", item.date.toString());
+      v.setContentDescription(R.id.taskBody, "Edit " + t.name + ", " + time);
+      v.setOnClickFillInIntent(R.id.taskBody, new Intent(row).putExtra("action", "edit"));
+      v.setOnClickFillInIntent(R.id.tick, new Intent(row).putExtra("action", "tick")
+          .putExtra("desired", !item.done));
       return v;
     }
   }

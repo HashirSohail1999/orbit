@@ -4,6 +4,7 @@ import android.content.SharedPreferences;
 import java.time.LocalDate;
 
 final class Navigation {
+  static final int DAY = 10, WEEK = 11, MONTH = 12;
   final LocalDate today;
   LocalDate base, date;
   int mode, offset;
@@ -15,14 +16,15 @@ final class Navigation {
     offset = p.getInt(key + "o", 0);
     base = LocalDate.ofEpochDay(p.getLong(key + "base", now.toEpochDay()));
     date = Board.selected(base, mode, offset);
-    bubbles = p.getBoolean(key + "b", true);
+    bubbles = p.getBoolean(key + "b", false);
     grid = p.getBoolean(key + "g", false);
   }
 
   void move(int op) {
     switch (op) {
-      case 3:
-        mode = (mode + 1) % 3;
+      case DAY: case WEEK: case MONTH:
+        if (mode == op - DAY) return;
+        mode = op - DAY;
         base = date;
         offset = 0;
         break;

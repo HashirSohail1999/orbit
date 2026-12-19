@@ -1,17 +1,32 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/surface">
- <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingHorizontal="8dp">
-  <ImageView android:id="@+id/home" android:layout_width="36dp" android:layout_height="match_parent" android:src="@drawable/orbitmark" android:scaleType="centerInside" android:contentDescription="Open Orbit"/>
-  <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:paddingStart="6dp" android:gravity="center_vertical" android:text="Today" android:textSize="18sp" android:fontFamily="sans-serif-medium" android:textColor="#bef77f" android:maxLines="1"/>
-  <ImageView android:id="@+id/gridmode" android:layout_width="40dp" android:layout_height="match_parent" android:scaleType="centerInside" android:contentDescription="Switch grid and agenda"/>
-  <ImageView android:id="@+id/bubbles" android:layout_width="44dp" android:layout_height="match_parent" android:scaleType="centerInside" android:src="@drawable/chips" android:contentDescription="Toggle event bubbles"/>
-  <ImageView android:id="@+id/add" android:layout_width="44dp" android:layout_height="match_parent" android:scaleType="centerInside" android:src="@drawable/plus" android:contentDescription="Add task"/>
- </LinearLayout>
- <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="@null" android:dividerHeight="0dp" android:scrollbars="vertical" android:background="#141617" android:listSelector="@android:color/transparent"/>
- <ImageView android:id="@+id/grid" android:visibility="gone" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="Open calendar"/>
- <LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:gravity="center_vertical" android:paddingHorizontal="6dp">
-  <TextView android:id="@+id/prev" style="@style/Nav" android:text="‹" android:contentDescription="Previous"/>
-  <TextView android:id="@+id/date" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="13sp" android:autoSizeStepGranularity="1sp" android:textSize="13sp" android:textColor="#e4e6e5" android:gravity="center" android:maxLines="1" android:contentDescription="Return to current date"/>
-  <TextView android:id="@+id/next" style="@style/Nav" android:text="›" android:contentDescription="Next"/>
-  <TextView android:id="@+id/status" android:layout_width="74dp" android:layout_height="match_parent" android:textSize="12sp" android:textColor="#adb4b5" android:gravity="center" android:maxLines="1" android:contentDescription="Sync tasks"/>
- </LinearLayout>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/surface">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="50dp"
+      android:gravity="center_vertical" android:paddingHorizontal="4dp">
+    <ImageView android:id="@+id/home" android:layout_width="36dp" android:layout_height="match_parent"
+        android:src="@drawable/orbitmark" android:scaleType="centerInside" android:contentDescription="Open Orbit"/>
+    <TextView android:id="@+id/day" style="@style/Period" android:text="Day"/>
+    <TextView android:id="@+id/week" style="@style/Period" android:text="Week"/>
+    <TextView android:id="@+id/month" style="@style/Period" android:text="Month"/>
+    <ImageView android:id="@+id/settings" android:layout_width="42dp" android:layout_height="match_parent"
+        android:src="@drawable/gear" android:scaleType="centerInside" android:contentDescription="Widget settings"/>
+    <ImageView android:id="@+id/add" android:layout_width="42dp" android:layout_height="match_parent"
+        android:scaleType="centerInside" android:src="@drawable/plus" android:contentDescription="Add task"/>
+  </LinearLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="42dp"
+      android:gravity="center_vertical" android:paddingHorizontal="4dp" android:background="#181a1b">
+    <TextView android:id="@+id/prev" style="@style/Nav" android:text="‹" android:contentDescription="Previous"/>
+    <TextView android:id="@+id/date" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="15sp"
+        android:autoSizeStepGranularity="1sp" android:textSize="15sp" android:textColor="#f1f3f4"
+        android:fontFamily="sans-serif-medium" android:gravity="center" android:maxLines="1"/>
+    <TextView android:id="@+id/next" style="@style/Nav" android:text="›" android:contentDescription="Next"/>
+  </LinearLayout>
+  <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="0dp"
+      android:layout_weight="1" android:divider="@null" android:dividerHeight="0dp"
+      android:scrollbars="vertical" android:listSelector="@android:color/transparent"/>
+  <ImageView android:id="@+id/grid" android:visibility="gone" android:layout_width="match_parent"
+      android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter"
+      android:contentDescription="Open calendar"/>
 </LinearLayout>

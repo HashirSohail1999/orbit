@@ -46,3 +46,20 @@ assert.ok(a.some((x) => x.done));
 console.log(
   "Pass: validation, cross-origin rejection, multi-device inserts, stale updates, occurrence completion and tombstones",
 );
+
+const note = "Workout\n" + "📝".repeat(4500);
+const workout = { ...t, id: crypto.randomUUID(), description: note };
+for (const description of [null, 34, {}, "a".repeat(10001)])
+  assert.equal((await call([{ ...workout, description }])).status, 422);
+assert.equal((await call([workout])).status, 200);
+const readNotes = async () =>
+  (await (await call()).json()).records.find((x) => x.id === workout.id)
+    .description;
+assert.equal(await readNotes(), note);
+await call([{ ...t, id: workout.id, rev: 11, name: "Old client" }]);
+assert.equal(await readNotes(), note);
+await call([{ ...workout, rev: 12, description: "" }]);
+assert.equal(await readNotes(), "");
+console.log(
+  "Pass: long notes, validation, legacy writes and explicit clearing",
+);

@@ -219,17 +219,25 @@ public class Board extends AppWidgetProvider {
     LocalDate d=nav.date;
     boolean legacy=false;
     RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.board);
-    v.setTextViewText(R.id.title,(mode==0?(d.equals(nav.today)?"Today":"Day"):mode==1?"Week":"Month")+"  ▾");
-    v.setTextViewText(R.id.date,mode==0?fmt(d,"EEE, d MMM"):label(d,mode==2));
-    v.setViewVisibility(R.id.gridmode,mode==0?8:0);
-    v.setViewVisibility(R.id.bubbles,chart?8:0);
-    v.setImageViewResource(R.id.gridmode,chart?R.drawable.rows:R.drawable.calendargrid);
-    v.setImageViewResource(R.id.bubbles,bubbles?R.drawable.chipson:R.drawable.chipsoff);
+    int[] tabs = {R.id.day, R.id.week, R.id.month};
+    String[] names = {"Day", "Week", "Month"};
+    for (int n = 0; n < tabs.length; n++) {
+      v.setTextColor(tabs[n], n == mode ? lime : 0xffb4bbbf);
+      v.setInt(tabs[n], "setBackgroundResource", n == mode ? R.drawable.period_active : 0);
+      v.setContentDescription(tabs[n], names[n] + (n == mode ? ", selected" : ""));
+    }
+    String range = mode == 0 ? fmt(d, d.getYear() == nav.today.getYear() ? "EEEE, d MMM" : "EEE, d MMM yyyy")
+        : label(d, mode == 2);
+    v.setTextViewText(R.id.date, range);
+    v.setContentDescription(R.id.date, range + ", return to today");
     v.setViewVisibility(R.id.grid,chart?0:8);
     v.setViewVisibility(R.id.list,chart?8:0);
     int flags=PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE;
-    int[] controls={R.id.prev,R.id.next,R.id.title,R.id.date,R.id.bubbles,R.id.gridmode};
-    int[] ops={-1,1,3,4,5,6};
+    int[] controls = {R.id.prev, R.id.next, R.id.date, R.id.day, R.id.week, R.id.month};
+    int[] ops = {-1, 1, 4, Navigation.DAY, Navigation.WEEK, Navigation.MONTH};
+    Intent settings = new Intent(c, WidgetSettings.class).putExtra("id", id)
+        .setData(android.net.Uri.parse("orbit://settings/" + id));
+    v.setOnClickPendingIntent(R.id.settings, PendingIntent.getActivity(c, id, settings, flags));
     for(int n=0;n<controls.length;n++){
       Intent it=new Intent(c,Board.class).setAction("orbit.widget").setData(android.net.Uri.parse("orbit://control/"+id+"/"+ops[n])).putExtra("id",id).putExtra("op",ops[n]);
       v.setOnClickPendingIntent(controls[n],PendingIntent.getBroadcast(c,id*10+n,it,flags));
@@ -248,20 +256,16 @@ public class Board extends AppWidgetProvider {
       if(android.os.Build.VERSION.SDK_INT < 31 || !Inline.attach(c,id,v,nav)){
         legacy=true;
         Intent service=new Intent(c,Agenda.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id)
-          .setData(android.net.Uri.parse("orbit://agenda/"+id+"/"+mode+"/"+d+"/"+bubbles));
+          .setData(android.net.Uri.parse("orbit://agenda57/"+id+"/"+mode+"/"+d+"/"+bubbles));
         v.setRemoteAdapter(R.id.list,service);
       }
       int mutable=PendingIntent.FLAG_UPDATE_CURRENT;
       if(android.os.Build.VERSION.SDK_INT>=31)mutable|=PendingIntent.FLAG_MUTABLE;
-      v.setPendingIntentTemplate(R.id.list,PendingIntent.getBroadcast(c,id,
-          new Intent(c,Board.class).setAction("orbit.tick").setData(android.net.Uri.parse("orbit://complete/"+id)),mutable));
+      v.setPendingIntentTemplate(R.id.list, PendingIntent.getActivity(c, id,
+          new Intent(c, RowAction.class).setData(android.net.Uri.parse("orbit://row57/" + id))
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION), mutable));
       if(op!=0&&op!=5)v.setScrollPosition(R.id.list,0);
     }
-    long last=p.getLong("sync",0);
-    boolean offline=p.getBoolean("error",false);
-    v.setTextViewText(R.id.status,"↻  "+(offline?"Retry":last==0?"Sync":android.text.format.DateFormat.format("HH:mm",last)));
-    v.setTextColor(R.id.status,offline?0xffff897b:muted);
-    v.setOnClickPendingIntent(R.id.status,PendingIntent.getBroadcast(c,id,new Intent(c,Board.class).setAction("orbit.refresh"),flags));
     m.updateAppWidget(id,v);
     if(legacy)m.notifyAppWidgetViewDataChanged(id,R.id.list);
   }

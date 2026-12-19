@@ -1,10 +1,21 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="9dp" android:paddingVertical="2dp" android:orientation="vertical">
- <LinearLayout android:id="@+id/tile" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:baselineAligned="false">
-  <ImageView android:id="@+id/tick" android:layout_width="44dp" android:layout_height="match_parent" android:minHeight="48dp" android:scaleType="centerInside"/>
-  <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:paddingVertical="8dp" android:paddingEnd="10dp">
-   <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#f3f5f6" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:includeFontPadding="false"/>
-   <TextView android:id="@+id/meta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="12sp" android:includeFontPadding="false"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:paddingHorizontal="6dp" android:paddingVertical="2dp" android:orientation="vertical">
+  <LinearLayout android:id="@+id/tile" android:layout_width="match_parent"
+      android:layout_height="wrap_content" android:gravity="center_vertical" android:baselineAligned="false">
+    <ImageView android:id="@+id/tick" android:layout_width="46dp" android:layout_height="48dp"
+        android:scaleType="centerInside"/>
+    <LinearLayout android:id="@+id/taskBody" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content" android:orientation="vertical" android:minHeight="50dp"
+        android:gravity="center_vertical" android:paddingVertical="7dp" android:paddingEnd="8dp">
+      <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:textColor="#f3f5f6" android:textSize="15sp" android:maxLines="2" android:ellipsize="end"
+          android:includeFontPadding="false"/>
+      <TextView android:id="@+id/meta" android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:layout_marginTop="4dp" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
+          android:includeFontPadding="false"/>
+    </LinearLayout>
   </LinearLayout>
- </LinearLayout>
- <TextView android:id="@+id/rule" android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="44dp" android:background="#292c2d"/>
+  <TextView android:id="@+id/rule" android:layout_width="match_parent" android:layout_height="1dp"
+      android:layout_marginStart="46dp" android:background="#323536"/>
 </LinearLayout>

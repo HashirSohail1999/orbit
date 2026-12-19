@@ -2434,3 +2434,283 @@ dialog::backdrop {
     padding: 4px;
   }
 }
+
+/* Task text and empty row space open details. The circle owns completion. */
+.row button.info:active {
+  transform: none;
+}
+.row .info::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 44px;
+}
+.row button.tick {
+  flex: 0 0 44px;
+  justify-content: center;
+  padding: 0;
+}
+.row .marks {
+  pointer-events: none;
+}
+.grid .cell,
+.grid .allday {
+  cursor: pointer;
+  min-width: 0;
+}
+.cell .pickDay {
+  padding: 0;
+  flex: none;
+  text-align: left;
+}
+.grid .chip:hover {
+  filter: brightness(1.25);
+}
+
+#modal:has(.taskSheet) {
+  padding: 0;
+  background: #131518;
+  width: min(458px, 96vw);
+  max-width: 100vw;
+  max-height: 92dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color-scheme: dark;
+  scrollbar-width: thin;
+}
+.taskSheet {
+  padding: 0 20px;
+}
+.sheetBar,
+.taskTitle,
+.taskNotes,
+.editScope,
+.taskSheet summary > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sheetBar {
+  justify-content: space-between;
+  padding: 12px 0 8px;
+}
+.sheetBar h2 {
+  margin: 0;
+  color: #b7bec7;
+  font-size: 14px;
+  letter-spacing: 0;
+  outline: none;
+}
+.taskSheet button {
+  margin: 0;
+  min-height: 40px;
+}
+.sheetBar button {
+  background: none;
+  padding: 10px 0 10px 12px;
+}
+.taskSheet svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.taskTitle {
+  gap: 4px;
+  align-items: flex-start;
+  border-top: 1px solid #ffffff14;
+  padding: 10px 0 2px;
+}
+.taskNotes {
+  gap: 4px;
+  align-items: flex-start;
+  padding-bottom: 12px;
+}
+.taskNotes label {
+  display: grid;
+  place-items: center;
+  flex: 0 0 43px;
+  height: 36px;
+  margin: 0;
+  color: #a4abb4;
+  cursor: text;
+}
+#taskTick {
+  padding: 10px;
+  background: transparent;
+}
+#taskTick i {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  height: 23px;
+  width: 23px;
+  border-radius: 50%;
+  font: 600 14px var(--type);
+}
+#taskTick[aria-pressed="true"] i {
+  background: var(--ink);
+  color: #101113;
+}
+#description,
+.taskSheet #name {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #f3f5f7;
+  font: 610 20px/1.35 var(--type);
+  letter-spacing: -0.025em;
+  resize: none;
+  overflow-wrap: anywhere;
+  max-height: 23dvh;
+  caret-color: var(--g);
+}
+.taskSheet #name {
+  padding-block: 8px;
+}
+#description {
+  font: 400 16px/1.5 var(--type);
+  letter-spacing: normal;
+  color: #d7dbe0;
+  min-height: 64px;
+  max-height: 40dvh;
+}
+#properties,
+.editScope {
+  margin-top: 3px;
+  background: #1d2024;
+  border-radius: 4px 4px 13px 13px;
+}
+.editScope {
+  padding: 5px;
+  gap: 4px;
+  border-radius: 4px;
+}
+.editScope button {
+  flex: 1;
+  background: transparent;
+  color: #b9c1cb;
+}
+.editScope [aria-pressed="true"] {
+  color: var(--g);
+  background: #30392a;
+}
+#properties summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  cursor: pointer;
+  padding: 2px 16px;
+}
+#properties summary::-webkit-details-marker {
+  display: none;
+}
+#properties summary > span {
+  min-height: 43px;
+  gap: 16px;
+  color: #e4e6eb;
+  font-size: 14px;
+}
+#properties summary > span + span {
+  border-top: 1px solid #ffffff0d;
+}
+#properties summary svg {
+  color: #a7afba;
+}
+#properties summary > svg {
+  grid-area: 1 / 2 / 3 / 3;
+}
+#properties[open] summary > svg {
+  transform: rotate(180deg);
+}
+#properties summary span span {
+  overflow-wrap: anywhere;
+}
+#properties #tagLabel {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #30343a;
+  font-size: 13px;
+}
+.propertyFields {
+  padding: 12px 14px 1px;
+  border-top: 1px solid #33363c;
+}
+.propertyFields label {
+  min-width: 0;
+}
+.propertyFields .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.propertyFields input:not([type="radio"]),
+.propertyFields select {
+  font-size: 15px;
+  background: #292d33;
+}
+#description::placeholder {
+  color: #959da7;
+}
+#description:focus,
+.taskSheet #name:focus {
+  outline: 1px solid var(--g);
+}
+.taskSheet #err:not(:empty) {
+  padding: 10px 0;
+}
+.taskSheet footer {
+  position: sticky;
+  bottom: 0;
+  background: #131518;
+  padding: 16px 0;
+  gap: 8px;
+}
+.taskSheet footer button {
+  background: #292d33;
+  min-height: 44px;
+}
+.taskSheet footer .primary {
+  color: #13200c;
+  font-weight: 650;
+  background: var(--g);
+}
+.taskSheet #del {
+  background: transparent;
+  color: #ff998e;
+  padding: 5px 0;
+}
+@media (max-width: 600px) {
+  #modal:has(.taskSheet) {
+    margin: auto 0 0;
+    width: 100%;
+    max-height: 96dvh;
+    border-radius: 22px 22px 0 0;
+    border-bottom: 0;
+  }
+  .taskSheet {
+    padding: 0 15px;
+  }
+  .taskSheet::before {
+    content: "";
+    display: block;
+    height: 4px;
+    width: 40px;
+    margin: 10px auto 0;
+    border-radius: 5px;
+    background: #484c52;
+  }
+  .sheetBar {
+    padding: 2px 0 6px;
+  }
+  .taskSheet footer {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+}

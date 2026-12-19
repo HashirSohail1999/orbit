@@ -10,6 +10,8 @@ export function valid(x) {
   if (
     !x ||
     typeof x.id != "string" ||
+    (x.description !== undefined &&
+      (typeof x.description !== "string" || x.description.length > 10000)) ||
     !Number.isSafeInteger(x.rev) ||
     x.rev <= 0 ||
     x.rev > Date.now() * 1024 + 86400000 * 1024
@@ -65,7 +67,15 @@ export async function exchange(store, changes) {
     let modified = false;
     for (const x of changes) {
       if ((records.get(x.id)?.rev ?? 0) < x.rev) {
-        records.set(x.id, x);
+        // An older web client can still send a full task without the new field.
+        // Clearing notes explicitly sends an empty string.
+        const old = records.get(x.id);
+        records.set(
+          x.id,
+          old?.description && x.name && x.description === undefined
+            ? { ...x, description: old.description }
+            : x,
+        );
         modified = true;
       }
     }

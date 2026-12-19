@@ -310,7 +310,7 @@ function agendaRow(t, d) {
     t.tag && !/^google (tasks|calendar)$/i.test(t.tag) ? "#" + t.tag : "",
   ].filter(Boolean);
   const repeat = t.r === 12 ? OrbitRepeat.label(t.custom) : rules[t.r];
-  return `<div class="row ${yes ? "finished" : ""}" style="--ink:${col(t, d)}"><button class="tick" aria-label="Toggle completion of ${esc(title)}" aria-pressed="${yes}" onclick="toggle(${i})"><i>${yes ? "✓" : ""}</i></button><button class="info" onclick="edit(${i},true)" title="${esc(t.name)}"><strong>${esc(title)}</strong><span>${info.map(esc).join(" · ")}</span></button><div class="marks">${t.p < 4 ? '<em style="color:' + colors[t.p] + '">P' + t.p + "</em>" : ""}${t.r ? '<span title="' + esc(repeat + (t.until ? " through " + t.until : "")) + '" aria-label="' + esc(repeat) + '">' + lineIcon("M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3") + "</span>" : ""}</div></div>`;
+  return `<div class="row ${yes ? "finished" : ""}" style="--ink:${col(t, d)}"><button class="tick" aria-label="Toggle completion of ${esc(title)}" aria-pressed="${yes}" onclick="toggle(${i},'${d}')"><i>${yes ? "✓" : ""}</i></button><button class="info" onclick="edit(${i},true,'${d}')" title="${esc(t.name)}"><strong>${esc(title)}</strong><span>${info.map(esc).join(" · ")}</span></button><div class="marks">${t.description?.trim() ? '<span aria-label="Has description">' + lineIcon("M3 5h18M3 10h18M3 15h13M3 20h8") + "</span>" : ""}${t.p < 4 ? '<em style="color:' + colors[t.p] + '">P' + t.p + "</em>" : ""}${t.r ? '<span title="' + esc(repeat + (t.until ? " through " + t.until : "")) + '" aria-label="' + esc(repeat) + '">' + lineIcon("M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3") + "</span>" : ""}</div></div>`;
 }
 // Assign stable columns to each connected group of overlapping time intervals.
 function columns(list, minMinutes = 0) {
@@ -346,7 +346,12 @@ function grid(d, m) {
   const all = lists.flat(),
     timed = all.filter((t) => t.start >= 0),
     lo = Math.min(7, ...timed.map((t) => Math.floor(t.start / 60))),
-    hi = Math.max(21, ...timed.map((t) => Math.ceil(Math.max(t.end, t.start + minMinutes) / 60)));
+    hi = Math.max(
+      21,
+      ...timed.map((t) =>
+        Math.ceil(Math.max(t.end, t.start + minMinutes) / 60),
+      ),
+    );
   const pos = (x) => (100 * (x / 60 - lo)) / (hi - lo),
     head = m
       ? fmt(d, { month: "long", year: "numeric" })
@@ -362,7 +367,7 @@ function grid(d, m) {
     (day === now ? " today" : "") + (day === d ? " selected" : "");
   const pick = (day) => `onclick="selectDay('${day}',false)"`;
   const chip = (t, day) =>
-    `<span class="chip" style="--ink:${col(t, day)}" title="${esc(t.name)}">${esc(parts(t)[0])}</span>`;
+    `<button class="chip" style="--ink:${col(t, day)}" title="${esc(t.name)}" onclick="event.stopPropagation();date='${day}';render();edit(${tasks.indexOf(t)},true,date)">${esc(parts(t)[0])}</button>`;
   const anyAll = all.some((t) => t.start < 0);
   s +=
     '<div class="grid ' +
@@ -386,14 +391,12 @@ function grid(d, m) {
         days
           .map(
             (day, i) =>
-              '<button class="allday" ' +
-              pick(day) +
-              ">" +
+              `<div class="allday" ${pick(day)}>` +
               lists[i]
                 .filter((t) => t.start < 0)
                 .map((t) => chip(t, day))
                 .join("") +
-              "</button>",
+              "</div>",
           )
           .join("");
     s += "<div class=hours>";
@@ -406,12 +409,12 @@ function grid(d, m) {
       cls = dayClass(day);
     if (m) {
       const sorted = [...list].sort((a, b) => a.p - b.p || a.start - b.start);
-      s += `<button aria-label="${day}, ${list.length} tasks" class="day cell${cls}${day.slice(0, 7) !== d.slice(0, 7) ? " off" : ""}" ${pick(day)}><b>${as(day).getDate()}</b>${sorted
+      s += `<div class="day cell${cls}${day.slice(0, 7) !== d.slice(0, 7) ? " off" : ""}" ${pick(day)}><button class="pickDay" aria-label="${day}, ${list.length} tasks"><b>${as(day).getDate()}</b></button>${sorted
         .slice(0, 3)
         .map((t) => chip(t, day))
         .join(
           "",
-        )}${list.length > 3 ? "<small>+" + (list.length - 3) + " more</small>" : ""}</button>`;
+        )}${list.length > 3 ? "<small>+" + (list.length - 3) + " more</small>" : ""}</div>`;
       continue;
     }
     s += `<div class="lane${cls}" ${pick(day)}>`;
@@ -1445,121 +1448,223 @@ function setupSchedule() {
   refreshRule();
 }
 
+function taskSheet(t, existing) {
+  const occurrence = existing && t.r;
+  const title = existing ? "Task details" : "New task";
+  return `<form class="taskSheet" aria-label="${title}" style="--ink:${palette[tone(t)][0]}">
+    <div class="sheetBar"><h2 tabindex="-1" ${existing ? "autofocus" : ""}>${title}</h2>
+      <button type="button" aria-label="Close" onclick="modal.close()">${lineIcon("M6 6l12 12M6 18 18 6")}</button></div>
+    <div class="taskTitle">
+      ${existing ? '<button id="taskTick" type="button" aria-label="Toggle completion"><i></i></button>' : ""}
+      <textarea id="name" rows="1" dir="auto" aria-label="Task title" maxlength="500" required placeholder="Task title" ${existing ? "" : "autofocus"}></textarea>
+    </div>
+    <div class="taskNotes">
+      <label for="description" aria-label="Description">${lineIcon("M4 5h16M4 10h16M4 15h12M4 20h8")}</label>
+      <textarea id="description" aria-label="Description" rows="2" maxlength="10000" placeholder="Description" dir="auto"></textarea>
+    </div>
+    ${
+      occurrence
+        ? `<div class="editScope" aria-label="Apply edits to">
+      <button type="button" id="one" aria-pressed="true">This date</button>
+      <button type="button" id="series" aria-pressed="false">Entire series</button></div>`
+        : ""
+    }
+    <details id="properties" ${existing ? "" : "open"}>
+      <summary>
+        <span>${lineIcon("M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4")}<span id="whenLabel"></span></span>
+        <span>${lineIcon("M3 3h8l10 10-8 8L3 11z M7 7h.1")}<span id="tagLabel">${esc(t.tag || "Add category")}</span></span>
+        ${lineIcon("m7 10 5 5 5-5")}
+      </summary>
+      <div class="propertyFields">
+        <label>Category<input id="tag" maxlength="80" value="${esc(t.tag)}"></label>
+        <label>Date · clear for Inbox<input type="date" id="dt" value="${esc(t.d)}"></label>
+        <div class="pair">
+          <label>Start<input type="time" id="start" value="${t.start < 0 ? "" : clock(t.start)}"></label>
+          <label>End<input type="time" id="end" value="${t.end < 0 ? "" : clock(t.end % 1440)}"></label>
+        </div>
+        <div class="pair"><label>Repeat<select id="repeat">
+          ${rules.map((x, k) => `<option ${k === t.r ? "selected" : ""}>${x}</option>`).join("")}
+        </select></label><label>Priority<select id="priority">
+          ${[1, 2, 3, 4].map((k) => `<option ${k === t.p ? "selected" : ""}>P${k}</option>`).join("")}
+        </select></label></div>
+        ${repeatPanel(t)}
+        <label>Android reminder · timed tasks<select id="alertLead">${alertOptions(t)}</select></label>
+        ${swatches(t)}
+      </div>
+    </details>
+    <div id="err" role="alert"></div>
+    <footer>${existing ? '<button type="button" id="del">Delete</button>' : ""}
+      <button type="button" onclick="modal.close()">Cancel</button><button class="primary">Save</button>
+    </footer>
+  </form>`;
+}
+
 function edit(
   i = null,
   detail = false,
   d = mode === 3 ? "" : date,
   seed = null,
 ) {
-  let t = seed || tasks[i] || parse("", d);
-  if (i !== null && t.r && !seed) {
-    let hit = key(t, d);
-    popup(
-      '<h2>Repeating task</h2><button id=one>Edit this date</button><button id=series>Edit series</button><button id=skip>Skip this date</button><button onclick="modal.close()">Cancel</button>',
-    );
-    $("#series").onclick = () => edit(i, true, d, t);
-    $("#skip").onclick = () => {
-      record({ id: hit, skip: true, done: false });
-      modal.close();
-      refresh();
-    };
-    $("#one").onclick = () =>
-      edit(null, true, d, { ...t, d, r: 0, until: "", hit });
-    return;
-  }
-  popup(
-    "<form><h2>" +
-      (i !== null ? "Edit task" : detail ? "New task" : "Quick add") +
-      '</h2><input id=name maxlength=500 placeholder="Gym mon from 12 to 3" autofocus required value="' +
-      esc(t.name) +
-      '">' +
-      (detail
-        ? '<label>Category<input id=tag maxlength=80 value="' +
-          esc(t.tag) +
-          '"></label><label>Date · clear for Inbox<input type=date id=dt value="' +
-          t.d +
-          '"></label><div class=pair><label>Start<input type=time id=start value="' +
-          (t.start < 0 ? "" : clock(t.start)) +
-          '"></label><label>End<input type=time id=end value="' +
-          (t.end < 0 ? "" : clock(t.end)) +
-          '"></label></div><div class=pair><label>Repeat<select id=repeat ' +
-          (t.hit ? "disabled" : "") +
-          ">" +
-          rules
-            .map(
-              (x, k) =>
-                "<option " +
-                (k == t.r ? "selected" : "") +
-                ">" +
-                x +
-                "</option>",
-            )
-            .join("") +
-          "</select></label><label>Priority<select id=priority>" +
-          [1, 2, 3, 4]
-            .map(
-              (k) =>
-                "<option " +
-                (k == t.p ? "selected" : "") +
-                ">P" +
-                k +
-                "</option>",
-            )
-            .join("") +
-          "</select></label></div>" +
-          swatches(t) +
-          repeatPanel(t) +
-          "<label>Android reminder · timed tasks<select id=alertLead>" +
-          alertOptions(t) +
-          "</select></label>"
-        : "<p>Try “Gym 25 Dec from 12 to 3 !10m”</p><div id=hint role=status></div>") +
-      '<div id=err></div><footer><button type=button onclick="modal.close()">Cancel</button>' +
-      (detail
-        ? i !== null
-          ? "<button type=button id=del>Delete</button>"
-          : ""
-        : "<button type=button id=more>Details</button>") +
-      "<button class=primary>Save</button></footer></form>",
-  );
-  if (detail) setupSchedule();
-  let read = () => parse($("#name").value, d);
+  const existing = i !== null;
+  const t = seed || tasks[i] || parse("", d);
   if (!detail) {
+    popup(
+      '<form><h2>Quick add</h2><input id=name maxlength=500 placeholder="Gym mon from 12 to 3" autofocus required>' +
+        "<p>Try “Gym 25 Dec from 12 to 3 !10m”</p><div id=hint role=status></div>" +
+        '<div id=err></div><footer><button type=button onclick="modal.close()">Cancel</button>' +
+        "<button type=button id=more>Details</button><button class=primary>Save</button></footer></form>",
+    );
+    const read = () => parse($("#name").value, d);
     decorate($("#name"), read);
     $("#more").onclick = () => edit(null, true, d, read());
     $("#name").oninput = () => {
       showPlan($("#hint"), read(), $("#name").value.trim());
       $("#err").textContent = "";
     };
-  }
-  if ($("#del"))
-    $("#del").onclick = () => {
-      if (confirm(t.r ? "Delete the entire series?" : "Delete task?")) {
-        record({ id: t.id, deleted: true });
-        modal.close();
-        refresh();
-      }
+    $("#modal form").onsubmit = (e) => {
+      e.preventDefault();
+      const a = read();
+      if (a.start >= 0 && a.end < 0) a.end = a.start + 60;
+      const issue = taskError(a);
+      if (issue) return ($("#err").textContent = issue);
+      saveTask(a, null);
     };
+    return;
+  }
+
+  popup(taskSheet(t, existing));
+  modal.scrollTop = 0;
+  const name = $("#name"), notes = $("#description");
+  name.value = t.name;
+  notes.value = t.description ?? "";
+  for (const field of [name, notes]) {
+    const fit = () => {
+      field.style.height = "auto";
+      field.style.height = field.scrollHeight + "px";
+    };
+    field.addEventListener("input", fit);
+    fit();
+  }
+  name.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      name.form.requestSubmit();
+    }
+  });
+  setupSchedule();
+  const hit = key(t, d);
+  const recurring = existing && t.r !== 0;
+  let single = false;
+  function scope(one) {
+    single = one;
+    $("#one").setAttribute("aria-pressed", String(one));
+    $("#series").setAttribute("aria-pressed", String(!one));
+    $("#dt").value = one ? d : t.d;
+    $("#repeat").disabled = one;
+    $("#repeat").selectedIndex = one ? 0 : t.r;
+    $("#endHow").value = t.count ? "after" : t.until ? "on" : "never";
+    $("#repeat").onchange();
+    $("#del").textContent = one ? "Skip date" : "Delete series";
+    updateLabels();
+  }
+  function updateLabels() {
+    const day = $("#dt").value;
+    const time = $("#start").value;
+    $("#whenLabel").textContent =
+      (day
+        ? fmt(day, { weekday: "short", day: "numeric", month: "short" })
+        : "Inbox") +
+      (time
+        ? " · " + time + ($("#end").value ? " – " + $("#end").value : "")
+        : "") +
+      (recurring || $("#repeat").selectedIndex ? "  ↻" : "");
+    $("#tagLabel").textContent = $("#tag").value || "Add category";
+  }
+  $("#properties").addEventListener("input", updateLabels);
+  if (recurring) {
+    $("#one").onclick = () => {
+      if (!single) scope(true);
+    };
+    $("#series").onclick = () => {
+      if (single) scope(false);
+    };
+    scope(true);
+  } else updateLabels();
+  if (existing) {
+    const tick = $("#taskTick");
+    const paint = () => {
+      const yes = done.has(hit);
+      tick.setAttribute("aria-pressed", String(yes));
+      tick.setAttribute("aria-label", yes ? "Reopen task" : "Complete task");
+      tick.firstElementChild.textContent = yes ? "✓" : "";
+    };
+    paint();
+    tick.onclick = () => {
+      toggle(i, d);
+      paint();
+    };
+    $("#del").onclick = () => {
+      if (
+        !confirm(
+          single
+            ? "Skip this date?"
+            : recurring
+              ? "Delete the entire series?"
+              : "Delete task?",
+        )
+      )
+        return;
+      record(
+        single
+          ? { id: hit, skip: true, done: false }
+          : { id: t.id, deleted: true },
+      );
+      modal.close();
+      refresh();
+    };
+  }
   $("#modal form").onsubmit = (e) => {
     e.preventDefault();
-    let tm = (id) => ($(id).value ? $(id).valueAsNumber / 60000 : -1);
-    let a = detail
-      ? {
-          name: $("#name").value.trim(),
-          ...readSchedule(),
-          start: tm("#start"),
-          end: tm("#end"),
-          tag: $("#tag").value,
-          color: $('input[name="shade"]:checked').value,
-
-          p: $("#priority").selectedIndex + 1,
-        }
-      : read();
+    const tm = (id) => ($(id).value ? $(id).valueAsNumber / 60000 : -1);
+    const a = {
+      name: name.value.replace(/\r?\n/g, " ").trim(),
+      description: $("#description").value,
+      ...readSchedule(),
+      start: tm("#start"),
+      end: tm("#end"),
+      tag: $("#tag").value,
+      color: $('input[name="shade"]:checked').value,
+      p: $("#priority").selectedIndex + 1,
+    };
     if (a.start >= 0 && a.end < 0) a.end = a.start + 60;
-    if (detail) a.alert = a.start < 0 ? -1 : Number($("#alertLead").value);
+    if ((a.start > 0 || t.end === 1440) && a.end === 0) a.end = 1440;
+    a.alert = a.start < 0 ? -1 : Number($("#alertLead").value);
     const issue = taskError(a);
-    if (issue) return ($("#err").textContent = issue);
-    if (t.hit) record({ id: t.hit, skip: true, done: false });
-    saveTask(a, i);
+    if (issue) {
+      $("#properties").open = true;
+      $("#err").textContent = issue;
+      $("#err").scrollIntoView({ block: "center" });
+      return;
+    }
+    if (single) {
+      // Saving an untouched occurrence must not remove it from the series.
+      const original = {
+        ...t,
+        d,
+        r: 0,
+        until: "",
+        color: t.color || "auto",
+        description: t.description ?? "",
+        alert: t.start < 0 ? -1 : (t.alert ?? 0),
+      };
+      if (Object.keys(a).every((k) => original[k] === a[k]))
+        return modal.close();
+      const completed = done.has(hit);
+      record({ id: hit, skip: true, done: false });
+      a.id = crypto.randomUUID();
+      if (completed) record({ id: key(a, a.d), done: true, skip: false });
+    }
+    saveTask(a, single ? null : i, recurring && !single ? d : null);
   };
 }
 let records = new Map(),
@@ -1600,27 +1705,38 @@ function refresh() {
   );
   render();
 }
-function saveTask(a, i) {
-  let t = { ...a, id: i === null ? crypto.randomUUID() : tasks[i].id };
+function saveTask(a, i, keepDate = null) {
+  let t = {
+    ...a,
+    id: i === null ? (a.id ?? crypto.randomUUID()) : tasks[i].id,
+  };
   record(t);
   if (a.d) {
-    date = a.d;
+    date = keepDate && occurs(a, keepDate) ? keepDate : a.d;
     for (let n = 0; n < 7 && !occurs(a, date); n++) date = plus(date, 1);
     if (mode === 3) mode = 1;
   } else mode = 3;
   modal.close();
   refresh();
 }
-function toggle(i) {
-  let id = key(tasks[i], mode === 3 ? "" : date);
+function toggle(i, d = mode === 3 ? "" : date) {
+  let id = key(tasks[i], d);
   record({ id, done: !done.has(id), skip: false });
   refresh();
 }
 async function sync() {
   if (busy || modal.open || $("#gate").hidden === false) return;
   busy = true;
-  let batch = Array.from(pending.values()).slice(0, 50),
+  const batch = [];
+  let bytes = 2,
     retry = false;
+  // Stay below the API body limit even for large backups and non-ASCII notes.
+  const encoder = new TextEncoder();
+  for (const change of pending.values()) {
+    bytes += encoder.encode(JSON.stringify(change)).length + 1;
+    if (batch.length && (batch.length === 50 || bytes > 280000)) break;
+    batch.push(change);
+  }
   try {
     let r = await fetch("/api/tasks", {
       cache: "no-store",
@@ -1707,11 +1823,27 @@ async function startPlanner() {
     message.textContent = "Local storage unavailable.";
   }
   refresh();
-  if (url.searchParams.has("add")) {
-    history.replaceState(null, "", "/");
-    edit();
+  const target = url.searchParams.get("task");
+  if (target && /^[a-f0-9-]{36}$/.test(target)) {
+    const requested = date;
+    url.searchParams.delete("task");
+    history.replaceState(null, "", url);
+    // Cold starts need a sync. Offline starts can use the IndexedDB snapshot.
+    await sync();
+    if (!modal.open && $("#gate").hidden && date === requested) {
+      const task = items(requested).find((t) => t.id === target);
+      if (task) edit(tasks.indexOf(task), true, requested);
+      else
+        message.textContent =
+          "Task unavailable on this date. Check sync or refresh the widget.";
+    }
+  } else {
+    if (url.searchParams.has("add")) {
+      history.replaceState(null, "", "/");
+      edit();
+    }
+    sync();
   }
-  sync();
   setInterval(() => {
     if (!document.hidden) sync();
   }, 60000);
@@ -1760,7 +1892,11 @@ function settings() {
       const rows = JSON.parse(await file.text());
       if (
         !Array.isArray(rows) ||
-        !rows.every((x) => valid(x) && JSON.stringify(x).length < 5000)
+        !rows.every(
+          (x) =>
+            valid(x) &&
+            JSON.stringify({ ...x, description: undefined }).length < 5000,
+        )
       )
         throw Error();
       const missing = rows.filter((x) => !records.has(x.id));
@@ -1806,6 +1942,8 @@ function valid(x) {
   if (
     !x ||
     typeof x.id != "string" ||
+    (x.description !== undefined &&
+      (typeof x.description !== "string" || x.description.length > 10000)) ||
     !Number.isSafeInteger(x.rev) ||
     x.rev <= 0 ||
     x.rev > Date.now() * 1024 + 86400000 * 1024

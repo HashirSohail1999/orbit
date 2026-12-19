@@ -1,4 +1,28 @@
-<resources><style name="Orbit" parent="android:style/Theme.Material.NoActionBar">
-<item name="android:colorAccent">#BDF777</item><item name="android:windowBackground">#000000</item>
-<item name="android:colorPrimary">#000000</item>
-</style><style name="Nav"><item name="android:layout_width">38dp</item><item name="android:layout_height">match_parent</item><item name="android:gravity">center</item><item name="android:textSize">24sp</item><item name="android:textColor">#bec4c4</item></style></resources>
+<resources>
+  <style name="Orbit" parent="android:style/Theme.Material.NoActionBar">
+    <item name="android:colorAccent">#BDF777</item>
+    <item name="android:windowBackground">#000000</item>
+    <item name="android:colorPrimary">#000000</item>
+  </style>
+  <style name="Nav">
+    <item name="android:layout_width">44dp</item>
+    <item name="android:layout_height">match_parent</item>
+    <item name="android:gravity">center</item>
+    <item name="android:textSize">24sp</item>
+    <item name="android:textColor">#bec4c4</item>
+  </style>
+  <style name="Period">
+    <item name="android:layout_width">0dp</item>
+    <item name="android:layout_weight">1</item>
+    <item name="android:layout_height">34dp</item>
+    <item name="android:gravity">center</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:textColor">#b4bbbf</item>
+    <item name="android:fontFamily">sans-serif-medium</item>
+    <item name="android:textSize">14sp</item>
+    <item name="android:autoSizeTextType">uniform</item>
+    <item name="android:autoSizeMinTextSize">10sp</item>
+    <item name="android:autoSizeMaxTextSize">14sp</item>
+    <item name="android:autoSizeStepGranularity">1sp</item>
+  </style>
+</resources>

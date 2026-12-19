@@ -95,6 +95,11 @@ const task = obj(
     count,
     until,
     title: { ...str, minLength: 1, maxLength: 500 },
+    description: {
+      ...str,
+      maxLength: 10000,
+      description: "Plain text notes. Use an empty string to clear.",
+    },
     date,
     start: time,
     end: time,
@@ -297,6 +302,7 @@ function occurs(t, d) {
 const show = (t, date = t.d) => ({
   id: t.id,
   title: t.name,
+  description: t.description ?? "",
   version: [date, t.rev, t.state?.rev ?? 0].join(":"),
   recurring: !!t.r,
   repeat: rules[t.r],
@@ -359,8 +365,19 @@ export async function run(store, name, a) {
     check(valid(series) && (!series.until || series.until >= last.d));
     check(
       group.every((t) =>
-        ["name", "start", "end", "tag", "p", "alert", "color"].every(
-          (k) => t[k] === first[k],
+        [
+          "name",
+          "description",
+          "start",
+          "end",
+          "tag",
+          "p",
+          "alert",
+          "color",
+        ].every((k) =>
+          k === "description"
+            ? (t[k] ?? "") === (first[k] ?? "")
+            : t[k] === first[k],
         ),
       ),
     );
@@ -465,6 +482,7 @@ export async function run(store, name, a) {
       Object.assign(next, { id: randomUUID(), d, r: 0, until: "" });
     }
     if (c.title !== undefined) next.name = c.title.trim();
+    if (c.description !== undefined) next.description = c.description;
     if (c.color !== undefined) next.color = c.color;
     if (c.tag !== undefined) next.tag = c.tag;
     if (c.priority !== undefined) next.p = c.priority;
@@ -499,6 +517,7 @@ export async function run(store, name, a) {
         id: randomUUID(),
         rev: Date.now() * 1024,
         name: x.title.trim(),
+        description: x.description ?? "",
         d: x.date ?? "",
         start: mins(x.start),
         end: mins(x.end),

@@ -77,7 +77,11 @@ export async function handle(request, storage, key) {
     post &&
     (!Array.isArray(data) ||
       data.length > 50 ||
-      !data.every((x) => valid(x) && JSON.stringify(x).length < 5000))
+      !data.every(
+        (x) =>
+          valid(x) &&
+          JSON.stringify({ ...x, description: undefined }).length < 5000,
+      ))
   )
     return json({ error: "Invalid task or date" }, 422);
   try {

@@ -11,7 +11,7 @@
     "dev": "node scripts/dev.mjs",
     "key": "node scripts/key.mjs",
     "build": "node scripts/check.mjs",
-    "test": "node scripts/check.mjs && node tests/test.mjs && node tests/offline.mjs && node tests/api.mjs"
+    "test": "node scripts/check.mjs && node tests/test.mjs && node tests/offline.mjs && node tests/api.mjs && node tests/descriptions.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "11.1.14"

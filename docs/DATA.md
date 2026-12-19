@@ -7,6 +7,12 @@
 3. On PC go to Settings → Import a synced Orbit JSON backup and choose the old exported file (up to 5 MB). Review the count and confirm. Existing record IDs win. The count includes completion, skip and deletion records. This is a merge of missing records, not an overwrite or a continuous connection.
 4. Let the sync indicator finish before closing. Verify several dates and recurring tasks in a second browser. Retain the old site and backup until satisfied. Use the same procedure to migrate tasks from local development.
 
+## Task descriptions
+
+Tap a task to read or edit its multiline description. Choose **This date** for a single workout or **Entire series** for all linked dates. Expand the date and category area to change the schedule, priority, reminder or color. Save to sync. The circle beside a task changes completion independently.
+
+Descriptions are optional plain text up to 10,000 UTF-16 code units. They travel with the task in sync, local caches, JSON exports and Orbit Planner tool results. Older records open with an empty description. To clear a description, delete its text and save.
+
 ## Where records live
 
 | Place | Purpose |

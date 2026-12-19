@@ -1,1 +1,4 @@
-<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/section" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="17dp" android:paddingTop="13dp" android:paddingBottom="9dp" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:textColor="#c8cece"/>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/section"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="15dp"
+    android:paddingTop="10dp" android:paddingBottom="7dp" android:textSize="13sp"
+    android:fontFamily="sans-serif-medium" android:textColor="#c8cece"/>

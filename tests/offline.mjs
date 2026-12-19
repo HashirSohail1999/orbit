@@ -22,6 +22,7 @@ function device() {
     crypto,
     setTimeout: () => {},
     AbortSignal,
+    TextEncoder,
     document: { querySelector: () => el },
     fetch: (path, opt) => {
       if (!online) throw Error("offline");
@@ -171,3 +172,36 @@ for (const [raw, start, end] of [
 assert.equal(parseCase("gym every Monday, Wednesday and Friday at 8").r, 6);
 assert.equal(parseCase("gym every Tue and Thu 8am").r, 7);
 console.log("Pass: conversational and compact times plus common repeat groups");
+
+const notes = "Bench press\n3 × 10\n</textarea>";
+online = false;
+a(
+  `saveTask({...parse("Workout",now),description:${JSON.stringify(notes)}},null)`,
+);
+await a("sync()");
+assert.equal(a("pending.size"), 1);
+online = true;
+await a("sync()");
+await b("sync()");
+assert.equal(b('tasks.find(t=>t.name==="Workout").description'), notes);
+assert.match(
+  b('taskSheet(tasks.find(t=>t.name==="Workout"),true)'),
+  /id="description"/,
+);
+assert(
+  !b('taskSheet(tasks.find(t=>t.name==="Workout"),true)').includes(notes),
+);
+assert.match(
+  b('agendaRow(tasks.find(t=>t.name==="Workout"),now)'),
+  /Has description/,
+);
+assert.match(b("grid(now,true)"), /class="chip"[^>]+edit\(/);
+assert.match(b("grid(now,false)"), /class="chip"[^>]+edit\(/);
+console.log("Pass: offline multiline sync, editor and calendar links");
+const sheet = b('taskSheet(tasks.find(t=>t.name==="Workout"),true)');
+assert.match(sheet, /id="name"[\s\S]*id="description"[\s\S]*id="properties"/);
+const row = b('agendaRow(tasks.find(t=>t.name==="Workout"),now)');
+assert.match(row, /class="tick"[^>]*onclick="toggle\(/);
+assert.match(row, /class="info"[^>]*onclick="edit\(/);
+assert.equal(row.match(/toggle\(/g).length, 1);
+console.log("Pass: title and notes first, only the circle changes completion");

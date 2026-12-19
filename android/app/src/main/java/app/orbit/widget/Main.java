@@ -253,7 +253,9 @@ public class Main extends Activity {
     Intent it = getIntent();
     if (it.hasExtra("date")) u.appendQueryParameter("date", it.getStringExtra("date"));
     u.appendQueryParameter("mode", "" + it.getIntExtra("mode", 1));
-    if (it.getBooleanExtra("add", false)) u.appendQueryParameter("add", "1");
+    String task = it.getStringExtra("task");
+    if (task != null && task.matches("[a-f0-9-]{36}")) u.appendQueryParameter("task", task);
+    else if (it.getBooleanExtra("add", false)) u.appendQueryParameter("add", "1");
     page.loadUrl(u.build().toString());
     if (!Pull.register(this)) {
       Toast.makeText(this, "Background sync unavailable. Open Orbit to refresh widgets.",

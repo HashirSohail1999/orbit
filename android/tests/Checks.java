@@ -32,6 +32,9 @@ public class Checks {
     check(Task.parse("Lunch 1-3pm", d).start == 780);
     check(Task.parse("Noon 12pm", d).start == 720 && Task.parse("Midnight 12am", d).start == 0);
     check(Task.parse("Call mom", null).on(null));
+    check(t.description.isEmpty());
+    t.description = "Warm up\n3 sets × 10";
+    check(new Task(t.json()).description.equals(t.description));
     check(new Task(t.json()).json().toString().equals(t.json().toString()));
     check(Task.parse("Study 2027-01-15 17:30 for 90m", d).mins == 90);
     for (String s : new String[] {"X 25:00", "X 17:00-14:00", "X 12:89", "X 23:00 for 2h"}) {
