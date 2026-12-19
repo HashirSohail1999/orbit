@@ -205,3 +205,37 @@ assert.match(row, /class="tick"[^>]*onclick="toggle\(/);
 assert.match(row, /class="info"[^>]*onclick="edit\(/);
 assert.equal(row.match(/toggle\(/g).length, 1);
 console.log("Pass: title and notes first, only the circle changes completion");
+
+// A slow session request must never expose the access-key form to signed-in users.
+const html = fs.readFileSync("web/index.html", "utf8");
+assert.match(html, /<section id="gate" hidden>/);
+assert.match(html, /id="startup" role="status"/);
+for (const signedIn of [true, false]) {
+  const elements = new Map();
+  function field(selector) {
+    if (!elements.has(selector)) elements.set(selector, { focus() {} });
+    return elements.get(selector);
+  }
+  let finish;
+  const session = new Promise((resolve) => (finish = resolve));
+  const context = vm.createContext({
+    document: { querySelector: field },
+    location: { hostname: "local.test" },
+    AbortSignal,
+    fetch: () => session,
+  });
+  vm.runInContext(fs.readFileSync("web/recurrence.js", "utf8"), context);
+  vm.runInContext(code, context);
+  let opened = false;
+  context.startPlanner = async () => { opened = true; };
+  const booting = vm.runInContext("boot()", context);
+  assert.equal(field("#gate").hidden, true);
+  assert.equal(field("main").inert, true);
+  assert.equal(opened, false);
+  finish(Response.json({ ok: signedIn }));
+  await booting;
+  assert.equal(opened, signedIn);
+  assert.equal(field("#gate").hidden, signedIn);
+  if (!signedIn) assert.equal(field("#startup").hidden, true);
+}
+console.log("Pass: session check hides sign-in until authentication is required");

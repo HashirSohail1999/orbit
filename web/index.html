@@ -12,7 +12,12 @@
     href="/192.png"
   />
   <link rel="stylesheet" href="/styles.css" />
-  <section id="gate">
+  <section id="startup" role="status" aria-live="polite">
+    <span class="loadingRing" aria-hidden="true"></span>
+    <strong>Orbit</strong>
+    <span id="startupMessage">Opening planner…</span>
+  </section>
+  <section id="gate" hidden>
     <form id="signin">
       <strong style="color: var(--g); letter-spacing: 2px"
         ><span class="orbitIcon"></span>Orbit</strong
@@ -33,7 +38,7 @@
       <p role="alert" id="authError"></p>
     </form>
   </section>
-  <main>
+  <main inert>
     <article>
       <header>
         <div class="brand">

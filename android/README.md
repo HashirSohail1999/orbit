@@ -4,7 +4,7 @@ Deploy the Netlify site first. This is a separate application ID from the old Or
 
 ## Install the included build
 
-Use the [signed Android APK](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) or open downloads/Orbit-Personal.apk in the extracted project. If Android asks, allow installs for the browser or file manager only while installing. This is version 0.5.7-test (57), app ID app.orbit.portable. The APK launches the deployed web app and adds the native widgets and reminders.
+Use the [signed Android APK](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) or open downloads/Orbit-Personal.apk in the extracted project. If Android asks, allow installs for the browser or file manager only while installing. This is version 0.5.8-test (58), app ID app.orbit.portable. The APK launches the deployed web app and adds the native widgets and reminders.
 
 The test signing key is excluded from Git and the ZIP. A build from another key, including Android Studio or Actions debug builds, cannot update this APK in place. If there is a signature conflict, verify synchronization and back up your data before uninstalling. A reinstall removes local app data and requires reconnecting and adding widgets again.
 
@@ -43,10 +43,11 @@ A background job requests network sync about every 15 minutes. Android may defer
 
 ## Widgets
 
-Install 0.5.7 over the earlier personal build. Long-press the home screen and choose Widgets → Orbit Personal if you need to add the widget.
+Install 0.5.8 over the earlier personal build. Long-press the home screen and choose Widgets → Orbit Personal if you need to add the widget.
 
 - Tap **Day**, **Week** or **Month** to change views. Use the date arrows above the list to move by that period. Tap the date to return to today.
-- In the agenda, tap a task name or time to edit it. The description sits immediately below the title. Expand the date and category area below that for the rest of the options. Save to sync. The web app must have the matching update.
+- Tap a task in the agenda to bring up a bottom sheet over the home screen. Edit the title, description, date, time, category, priority or reminder and tap **Save**. Choose **This date** for a single occurrence or **Entire series** for all dates. To move one occurrence use **This date**. Use **⋮** to open Orbit for custom recurrence, colors or deletion.
+- The sheet reads the widget cache and queues saves locally for sync. Cancel discards field edits. The circle takes effect immediately, even if you cancel. If you have unsynced edits, keep the app installed and reconnect before editing the same task elsewhere.
 - Only the circle completes or reopens that occurrence. Completed items appear at the end of the list.
 - Open the gear to switch between agenda and calendar grid in Week and Month, change colored task backgrounds, check sync time or sync now. The optional grid is an image that opens the full planner. Use the agenda for individual task taps.
 - Tap **+** or use Quick Add to add a task.

@@ -2714,3 +2714,37 @@ dialog::backdrop {
     padding-bottom: max(14px, env(safe-area-inset-bottom));
   }
 }
+
+#startup:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 510;
+  background: #0e1013;
+  color: #a4adb8;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  font: 400 14px/1.4 var(--type);
+}
+#startup strong {
+  font-size: 23px;
+  letter-spacing: -0.035em;
+  color: #f2f5ef;
+}
+.loadingRing {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 8px;
+  border: 3px solid #293426;
+  border-top-color: #bcf684;
+  border-right-color: #bcf684;
+  border-radius: 50%;
+  animation: orbit-loading 850ms linear infinite;
+}
+@keyframes orbit-loading {
+  to { transform: rotate(1turn); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loadingRing { animation: none; }
+}

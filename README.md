@@ -1,10 +1,10 @@
 # Orbit · personal planner
 
-[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-0.5.7-bcf684?style=for-the-badge&logo=android&logoColor=white)](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk)
+[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-0.5.8-bcf684?style=for-the-badge&logo=android&logoColor=white)](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk)
 
-**Orbit Personal 0.5.7-test · Android 8.0+** · [Direct APK download](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) · [SHA-256](downloads/Orbit-Personal.apk.sha256) · [Setup and widgets](android/README.md)
+**Orbit Personal 0.5.8-test · Android 8.0+** · [Direct APK download](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) · [SHA-256](downloads/Orbit-Personal.apk.sha256) · [Setup and widgets](android/README.md)
 
-In the web app and widget agenda, tap a task to edit its name and description. Tap the circle to complete or reopen it. The Android widget has Day, Week and Month tabs, date navigation at the top and a settings gear. Install this update over an earlier personal build to get the new widget.
+Tap a widget task to edit it in a bottom sheet over the home screen. Tap its circle to complete or reopen it. The web app shows a loading animation while checking your session. Install this update over an earlier personal build for the new widget editor.
 
 Open the download on your phone. Install Orbit Personal, connect to your own HTTPS planner and sign in there. This is a signed personal test build. The APK contains no account credentials. Android updates require the same signing certificate.
 

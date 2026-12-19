@@ -167,12 +167,18 @@ public class Main extends Activity {
           return i;
         });
     page = new WebView(this);
-    root.addView(page, new LinearLayout.LayoutParams(-1, 0, 1));
+    FrameLayout content = new FrameLayout(this);
+    content.addView(page, -1, -1);
+    ProgressBar opening = new ProgressBar(this);
+    opening.setContentDescription("Opening Orbit");
+    opening.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Board.lime));
+    content.addView(opening, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+    root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
     status = new TextView(this);
     status.setGravity(Gravity.CENTER);
     status.setPadding(8, 25, 8, 25);
     status.setTextColor(Board.lime);
-    status.setText("Sign in to sync widgets");
+    status.setText("Refresh widgets");
     status.setOnClickListener(v -> refresh());
     LinearLayout bar = new LinearLayout(this);
     bar.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
@@ -188,6 +194,7 @@ public class Main extends Activity {
     cal.setTextColor(Board.white);
     cal.setOnClickListener(v -> choose());
     bar.addView(cal);
+    bar.setVisibility(View.INVISIBLE);
     root.addView(bar, -1, -2);
     setContentView(root);
     page.setBackgroundColor(Color.BLACK);
@@ -233,12 +240,24 @@ public class Main extends Activity {
           public void onReceivedError(WebView v, WebResourceRequest request, WebResourceError error) {
             if (request.isForMainFrame() && v == page) {
               loadFailed = true;
+              reveal(v);
               status.setText("Connection failed (" + error.getErrorCode() + ") · Retry");
               status.setOnClickListener(view -> recreate());
             }
           }
 
+          private void reveal(WebView v) {
+            if (page != v) return;
+            opening.setVisibility(View.GONE);
+            bar.setVisibility(View.VISIBLE);
+          }
+
+          @Override public void onPageCommitVisible(WebView v, String url) {
+            reveal(v);
+          }
+
           public void onPageFinished(WebView v, String url) {
+            reveal(v);
             if (page == v && trusted(url)) {
               CookieManager.getInstance().flush();
               handler.postDelayed(

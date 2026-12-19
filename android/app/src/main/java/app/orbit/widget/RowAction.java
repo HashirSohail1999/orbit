@@ -18,9 +18,9 @@ public final class RowAction extends Activity {
       LocalDate.parse(date);
       String action = row.getStringExtra("action");
       if ("edit".equals(action)) {
-        startActivity(new Intent(this, Main.class)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putExtra("mode", 0).putExtra("task", task).putExtra("date", date));
+        startActivity(new Intent(this, TaskSheet.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            .putExtra("task", task).putExtra("date", date));
       } else if ("tick".equals(action) && row.hasExtra("desired")) {
         sendBroadcast(new Intent(this, Board.class).setAction("orbit.tick")
             .putExtra("task", task).putExtra("date", date)

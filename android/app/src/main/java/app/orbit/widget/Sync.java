@@ -37,9 +37,19 @@ class Sync {
             h.setRequestProperty("Cookie", session);
             h.setUseCaches(false);
             JSONArray send = new JSONArray();
-            for (String k : p.getAll().keySet())
-              if (k.startsWith("out:") && send.length() < 50)
-                send.put(new JSONObject(p.getString(k, "{}")));
+            int bytes = 2;
+            boolean more = false;
+            for (java.util.Map.Entry<String, ?> entry : p.getAll().entrySet()) {
+              if (!entry.getKey().startsWith("out:")) continue;
+              String value = (String) entry.getValue();
+              bytes += value.getBytes("UTF-8").length + 1;
+              if (send.length() == 50 || bytes > 280000) {
+                more = true;
+                break;
+              }
+              send.put(new JSONObject(value));
+            }
+            final boolean continueSync = more && send.length() > 0;
             if (send.length() > 0) {
               h.setRequestMethod("POST");
               h.setDoOutput(true);
@@ -75,7 +85,8 @@ class Sync {
                   edit.apply();
                   Alerts.schedule(app);
                   Board.refresh(app);
-                  if (callback != null) callback.run();
+                  if (continueSync) run(app, callback);
+                  else if (callback != null) callback.run();
                 });
           } catch (Exception e) {
             ui.post(

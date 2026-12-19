@@ -1823,13 +1823,18 @@ async function startPlanner() {
     message.textContent = "Local storage unavailable.";
   }
   refresh();
+  // Reveal the cached planner immediately. A first install needs a server snapshot.
+  const fetched = !records.size && !url.searchParams.has("add");
+  if (fetched) await sync();
+  if (!$("#gate").hidden) return;
+  $("#startup").hidden = true;
+  $("main").inert = false;
   const target = url.searchParams.get("task");
   if (target && /^[a-f0-9-]{36}$/.test(target)) {
     const requested = date;
     url.searchParams.delete("task");
     history.replaceState(null, "", url);
-    // Cold starts need a sync. Offline starts can use the IndexedDB snapshot.
-    await sync();
+    if (!fetched) await sync();
     if (!modal.open && $("#gate").hidden && date === requested) {
       const task = items(requested).find((t) => t.id === target);
       if (task) edit(tasks.indexOf(task), true, requested);
@@ -1842,7 +1847,7 @@ async function startPlanner() {
       history.replaceState(null, "", "/");
       edit();
     }
-    sync();
+    if (!fetched) sync();
   }
   setInterval(() => {
     if (!document.hidden) sync();
@@ -2000,6 +2005,7 @@ function post(url, data) {
   });
 }
 function lock(info = "") {
+  $("#startup").hidden = true;
   $("main").inert = true;
   if (modal.open) modal.close();
   $("#gate").hidden = false;
@@ -2007,7 +2013,7 @@ function lock(info = "") {
   $("#secret").focus();
 }
 async function boot() {
-  $("#gate").hidden = false;
+  $("#gate").hidden = true;
   $("main").inert = true;
   if (location.hostname === "127.0.0.1")
     $("#loginText").textContent =
@@ -2025,6 +2031,8 @@ async function boot() {
         return;
       }
       $("#secret").value = "";
+      $("#gate").hidden = true;
+      $("#startup").hidden = false;
       location.reload();
     } catch {
       lock("Could not connect. Check the server.");
@@ -2057,7 +2065,10 @@ async function boot() {
     }
   }
   $("#gate").hidden = true;
-  $("main").inert = false;
-  await startPlanner();
+  try {
+    await startPlanner();
+  } catch {
+    lock("Unable to load the planner. Reload to try again.");
+  }
 }
 boot();
