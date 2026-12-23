@@ -94,6 +94,13 @@ const task = obj(
     custom,
     count,
     until,
+    alert: {
+      type: "integer",
+      minimum: -1,
+      maximum: 1440,
+      description:
+        "Android reminder in minutes before start. Use 0 for at start or -1 for off. New timed tasks default to 0. Untimed tasks require -1 or omission.",
+    },
     title: { ...str, minLength: 1, maxLength: 500 },
     description: {
       ...str,
@@ -299,6 +306,12 @@ function occurs(t, d) {
     w === 6 || w === 0,
   ][t.r];
 }
+// Keep Android's legacy default for records with no alert field.
+function reminder(start, alert) {
+  if (start >= 0) return alert ?? 0;
+  check(alert === undefined || alert === -1);
+  return -1;
+}
 const show = (t, date = t.d) => ({
   id: t.id,
   title: t.name,
@@ -314,6 +327,7 @@ const show = (t, date = t.d) => ({
   start: clock(t.start),
   end: clock(t.end),
   priority: t.p,
+  alert: t.start < 0 ? -1 : (t.alert ?? 0),
   color: t.color ?? "auto",
   tag: t.tag,
 });
@@ -491,6 +505,9 @@ export async function run(store, name, a) {
       Object.assign(next, { start: -1, end: -1, alert: -1 });
     if (c.start !== undefined)
       Object.assign(next, { start: mins(c.start), end: mins(c.end) });
+    // Preserve existing reminder choices when rescheduling a timed task.
+    if (c.alert !== undefined || (t.start < 0 && next.start >= 0))
+      next.alert = reminder(next.start, c.alert);
     if (
       ["repeat", "until", "custom", "count"].some((k) => Object.hasOwn(c, k))
     ) {
@@ -526,7 +543,7 @@ export async function run(store, name, a) {
         until: x.until ?? "",
         tag: x.tag ?? "",
         ...(x.color ? { color: x.color } : {}),
-        alert: -1,
+        alert: reminder(mins(x.start), x.alert),
       };
       applyRule(t, x);
       check(valid(t) && occurs(t, t.d));

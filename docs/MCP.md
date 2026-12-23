@@ -29,7 +29,7 @@ git push
 
 ## Access and limits
 
-The server publishes tool definitions publicly. Task operations require a seven-day bearer token. Reconnect after expiry. The tools are get_tasks, get_free_slots, create_task, create_tasks, update_task and delete_task. Reads are by date or Inbox. Free slots ignore completed and untimed tasks. New tasks are single occurrences without alerts. Times use the planner's local wall clock intended for Europe/Berlin. Use 24:00 for an end at midnight. Split overnight blocks. Tool availability and write confirmation depend on the ChatGPT account and client.
+The server publishes tool definitions publicly. Task operations require a seven-day bearer token. Reconnect after expiry. The tools are get_tasks, get_free_slots, create_task, create_tasks, update_task and delete_task. Reads are by date or Inbox. Free slots ignore completed and untimed tasks. New timed tasks default to an Android reminder at the start. All-day and Inbox tasks are silent. The alert field gives minutes before the start, from 0 to 1440, or -1 for off. Enable reminders in Orbit Personal and sync your phone. Times use the planner's local wall clock intended for Europe/Berlin. Use 24:00 for an end at midnight. Split overnight blocks. Tool availability and write confirmation depend on the ChatGPT account and client.
 
 Disconnect in ChatGPT when finished. To disable the endpoint remove ORBIT_MCP_ORIGIN and redeploy. Re-enabling it can reactivate unexpired tokens. To invalidate all issued tokens permanently rotate ORBIT_KEY and redeploy, which also signs out web and phone clients. One small used-code marker per successful connection remains in Blobs to prevent replay. The local tests use simulated storage. Live Netlify routing, OAuth interoperability and sync must be verified after deployment.
 
@@ -37,7 +37,7 @@ Disconnect in ChatGPT when finished. To disable the endpoint remove ORBIT_MCP_OR
 
 Read with get_tasks first. Copy the exact id and version for the selected date. Specify scope single for a task or one occurrence. Use series only for an explicitly requested recurring series change. When the task is ambiguous, ask which one. A stale version requires a fresh read and review.
 
-update_task takes a changes object. Supported fields are title, date, start and end together, clearTime, tag, priority and done. Use an empty date for Inbox. Moving to Inbox or clearing time removes the reminder. Omitted fields stay unchanged. Set done to true to complete or false to reopen. Editing a single occurrence detaches it as a new task unless only changing completion. Series edits preserve the existing recurrence dates and individual completion states.
+update_task takes a changes object. Supported fields are title, date, start and end together, clearTime, alert, description, color, tag, priority and done. Assigning a time to an untimed task defaults to a start reminder. Moving an already timed task preserves its reminder unless you supply alert. Use an empty date for Inbox. Moving to Inbox or clearing time removes the reminder. Omitted fields stay unchanged. Set done to true to complete or false to reopen. Editing a single occurrence detaches it as a new task unless only changing completion. Series edits preserve the existing recurrence dates and individual completion states.
 
 delete_task takes id, version and scope. A single recurring deletion skips that day. A series deletion removes the original recurring task, leaving previously detached tasks alone. A deletion cannot be undone through MCP.
 

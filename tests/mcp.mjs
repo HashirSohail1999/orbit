@@ -173,6 +173,9 @@ const edit = async (t, changes, scope) =>
   (await execute("update_task", { ...target(t, scope), changes })).updated;
 const remove = async (t, scope) => execute("delete_task", target(t, scope));
 const [gym] = await read(date);
+assert.equal(gym.alert, 0);
+assert.equal(data.get("planner").data.find(t => t.id === gym.id).alert, 0);
+assert.ok((await read()).every(t => t.alert === -1));
 for (const changes of [
   {},
   { title: "  " },
@@ -181,6 +184,10 @@ for (const changes of [
   { start: "14:00", end: "09:00" },
   { id: "bad" },
   { priority: 0 },
+  { alert: -2 },
+  { alert: 1441 },
+  { alert: 1.5 },
+  { clearTime: true, alert: 0 },
 ]) {
   assert.equal(
     (await invoke("update_task", { ...target(gym), changes })).isError,
@@ -203,6 +210,7 @@ assert.equal(moved.done, true);
 assert.equal((await invoke("delete_task", target(gym))).isError, true);
 const inbox = await edit(moved, { date: "" });
 assert.equal(inbox.start, null);
+assert.equal(inbox.alert, -1);
 assert.equal(inbox.done, true);
 assert.equal((await read()).length, 3);
 const reopened = await edit(inbox, { done: false });
@@ -217,8 +225,8 @@ assert.equal((await invoke("delete_task", target(reopened))).isError, true);
 const [daily] = (await execute("create_task", task)).created;
 const raw = data.get("planner").data.find((t) => t.id === daily.id);
 raw.r = 1;
-raw.alert = 10;
-const first = (await read(date))[0];
+const first = await edit((await read(date))[0], { alert: 10 }, "series");
+assert.equal(first.alert, 10);
 const tomorrow = "2026-12-22";
 const done = await edit(first, { done: true });
 assert.equal(done.id, first.id);
@@ -238,6 +246,18 @@ assert.equal((await read("2026-12-24"))[0].title, "Daily");
 await remove(changed, "series");
 assert.equal((await read("2026-12-24")).length, 0);
 assert.equal((await read(date))[0].id, detached.id);
+const [scheduled, silent, early] = (await execute("create_tasks", {
+  tasks: [task, { ...task, alert: -1 }, { ...task, alert: 1440 }],
+})).created;
+assert.deepEqual([scheduled.alert, silent.alert, early.alert], [0, -1, 1440]);
+const retimed = await edit(silent, { start: "10:00", end: "11:00" });
+assert.equal(retimed.alert, -1);
+const cleared = await edit(early, { clearTime: true });
+assert.equal(cleared.alert, -1);
+const restored = await edit(cleared, { start: "11:00", end: "12:00" });
+assert.equal(restored.alert, 0);
+assert.equal((await invoke("create_task", { title: "Untimed", alert: 5 })).isError, true);
+console.log("Pass: timed defaults, reminder overrides, recurrence and rescheduling");
 const [before] = await read();
 const original = data.get("planner");
 data.set("planner", {
