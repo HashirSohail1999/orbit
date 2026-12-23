@@ -1,4 +1,4 @@
-const CACHE = "orbit-shell-058";
+const CACHE = "orbit-shell-059-drag";
 const paths = [
   "/",
   "/styles.css",

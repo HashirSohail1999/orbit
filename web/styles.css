@@ -2748,3 +2748,88 @@ dialog::backdrop {
 @media (prefers-reduced-motion: reduce) {
   .loadingRing { animation: none; }
 }
+
+/* Drag to reschedule. Keep scrolling available until a touch is held. */
+.grid [data-move] {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.grid [data-move]:active {
+  transform: none;
+}
+.draggingTask,
+.draggingTask * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.grid .moving {
+  opacity: 0.35;
+}
+.moveHint,
+.moveOutline {
+  position: fixed;
+  pointer-events: none;
+  z-index: 20;
+  border-radius: 7px;
+}
+.moveOutline {
+  background: #bef77f26;
+  border: 1.5px solid var(--g);
+}
+.moveHint {
+  background: var(--g);
+  color: #15200c;
+  box-shadow: 0 4px 16px #0006;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#modal:has(.moveSheet) {
+  width: min(406px, 94vw);
+}
+.moveSheet h2 {
+  margin: 0 0 18px;
+  font-size: 21px;
+}
+.moveSheet strong {
+  display: block;
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.moveSheet p {
+  margin: 6px 0 18px;
+  color: var(--g);
+  font-variant-numeric: tabular-nums;
+}
+.moveSheet button {
+  display: block;
+  width: 100%;
+  margin: 8px 0 0;
+  padding: 13px;
+  font-size: 14px;
+}
+.moveSheet button[id] {
+  text-align: left;
+  background: #24272c;
+  border: 1px solid #34383e;
+}
+.moveSheet button[id]:enabled:is(:hover, :focus-visible) {
+  background: #253023;
+  border-color: var(--g);
+  outline: none;
+}
+.moveSheet small {
+  display: block;
+  margin-top: 4px;
+  color: #b7bfc6;
+  line-height: 1.45;
+  font-weight: 420;
+}
+.moveSheet button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}

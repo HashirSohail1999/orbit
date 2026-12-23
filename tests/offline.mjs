@@ -239,3 +239,91 @@ for (const signedIn of [true, false]) {
   if (!signedIn) assert.equal(field("#startup").hidden, true);
 }
 console.log("Pass: session check hides sign-in until authentication is required");
+
+// A drag is relative to the selected occurrence, even if the series began
+// months ago. Exercise the same records the browser queues while offline.
+const drag = device();
+drag(`
+  const workout={id:crypto.randomUUID(), name:"Workout", description:"3 sets",
+    d:"2026-03-16",start:540,end:615,r:3,until:"2026-05-04",tag:"Gym",
+    alert:15,color:"aqua",p:2};
+  record(workout);
+  record({id:key(workout,"2026-03-23"),done:true,skip:false});
+  record({id:key(workout,"2026-03-30"),done:false,skip:true});
+  refresh();
+  const only=movePlan(workout,"2026-03-23","2026-03-24",645,false);
+  const series=movePlan(workout,"2026-04-06","2026-04-07",645,true);
+`);
+assert.equal(drag("records.size"), 3);
+assert.equal(drag("only[0].r"), 0);
+assert.equal(drag("only[0].until"), undefined);
+assert.equal(
+  drag("only[0].id!==workout.id && only[1].skip && only[2].done"),
+  true,
+);
+assert.equal(drag("only[0].end"), 720);
+assert.equal(drag("series[0].id===workout.id"), true);
+assert.equal(drag("series[0].d"), "2026-03-17");
+assert.equal(drag("series[0].until"), "2026-05-05");
+assert.equal(drag("series[0].alert"), 15);
+assert.equal(drag("series[0].description"), "3 sets");
+assert.equal(drag("series[0].color"), "aqua");
+assert.equal(drag("[...series,...only].every(x=>valid({...x,rev:1}))"), true);
+drag("series.forEach(record); refresh()");
+assert.equal(drag('done.has(key(workout,"2026-03-24"))'), true);
+assert.equal(drag('done.has(key(workout,"2026-03-23"))'), false);
+assert.equal(drag('items("2026-03-31").length'), 0);
+assert.equal(drag('items("2026-04-07")[0].end'), 720);
+drag(`
+  const timed={...workout,id:crypto.randomUUID(),r:0,until:""};
+  record(timed);
+  record({id:key(timed,timed.d),done:true,skip:false});
+  refresh();
+  requestMove(timed,timed.d,"2026-03-17",690);
+`);
+assert.equal(drag('done.has(key(timed,"2026-03-17"))'), true);
+assert.equal(drag("records.get(timed.id).end"), 765);
+assert.equal(drag("records.get(timed.id).alert"), 15);
+assert.equal(drag("movePlan(timed,timed.d,timed.d,1425,false)"), null);
+drag(`
+  const custom={...timed,r:12,custom:{unit:"week",days:["MO","WE"],interval:2},
+    until:"2026-04-01",count:4};
+  const shifted=movePlan(custom,"2026-03-18","2026-03-19",540,true)[0];
+  const detached=movePlan(custom,"2026-03-18","2026-03-19",540,false)[0];
+`);
+assert.equal(drag("shifted.custom.days.join()"), "TU,TH");
+assert.equal(drag("shifted.until"), "2026-04-02");
+assert.equal(
+  drag("valid(detached) && !detached.count && !detached.custom"),
+  true,
+);
+assert.equal(drag('movePlan(custom,"2026-03-18","2026-03-23",540,true)'), null);
+assert.equal(
+  drag(
+    'movePlan({...timed,r:2},timed.d,"2026-03-17",540,true)[0].custom.days.join()',
+  ),
+  "TU,WE,TH,FR,SA",
+);
+assert.equal(
+  drag(
+    'movePlan({...timed,r:5,d:"2026-01-31"},"2026-02-28","2026-02-27",540,true)[0].d',
+  ),
+  "2026-01-27",
+);
+assert.equal(
+  drag(
+    'movePlan({...timed,r:10,d:"2026-12-29"},"2027-12-29","2028-01-01",540,true)[0].d',
+  ),
+  "2027-01-01",
+);
+assert.equal(
+  drag(
+    'movePlan({...timed,start:-1,end:-1,alert:-1},timed.d,"2026-03-17",-1,false)[0].end',
+  ),
+  -1,
+);
+await drag("sync()");
+assert.equal(drag("pending.size"), 0);
+console.log(
+  "Pass: calendar moves, completion, exceptions, custom repeats and sync",
+);

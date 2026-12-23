@@ -31,3 +31,11 @@ The client polls once a minute while visible and on focus, writes after edits an
 - Sign-in protects server requests. Local data is not separately encrypted by Orbit. A previously signed-in browser may open cached data offline for seven days after a successful session check. Prefer trusted devices. Signing out clears that browser's local database when possible. Clear device storage separately, especially Android widget caches. Sync first.
 - Keep regular JSON exports outside the repository. Deleting a Git branch does not roll back the planner. Restoring deleted IDs into a new empty site is possible using a prior backup. To recover a single deleted task without changing the existing site, re-create it with a new ID.
 - The API refuses requests when ORBIT_KEY is missing or malformed. Never paste the production key into an AI tool or use it for development. The packaged code contains no production tasks or credentials.
+
+## Dragging calendar tasks
+
+In Week, drag a block to change the day or time. Vertical moves snap to 15-minute slots and preserve duration. In Month, drag a task to a different date to keep its original time. All-day tasks stay all-day. On a touchscreen, hold the task briefly before dragging. Tap or click to open the existing editor. Press Escape or drop outside the calendar to cancel.
+
+For repeating tasks, **This occurrence only** skips the original date and moves that occurrence to a separate task. **Entire series** shifts the linked schedule, including past dates, completion marks and skips. Previously detached tasks stay separate. Check the repeat pattern in the dialog before applying. Orbit disables the series option if the result cannot be represented by one repeat rule, such as splitting a group of alternating-week weekdays across two different weeks.
+
+Changes use normal Orbit sync. Moving a Google Calendar import only changes the Orbit copy.

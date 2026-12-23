@@ -365,13 +365,15 @@ function grid(d, m) {
   let s = toolbar(head);
   const dayClass = (day) =>
     (day === now ? " today" : "") + (day === d ? " selected" : "");
-  const pick = (day) => `onclick="selectDay('${day}',false)"`;
+  const pick = (day) => `data-date="${day}" onclick="selectDay('${day}',false)"`;
   const chip = (t, day) =>
-    `<button class="chip" style="--ink:${col(t, day)}" title="${esc(t.name)}" onclick="event.stopPropagation();date='${day}';render();edit(${tasks.indexOf(t)},true,date)">${esc(parts(t)[0])}</button>`;
+    `<button class="chip" data-move="${t.id}" style="--ink:${col(t, day)}" title="${esc(t.name)}" onclick="event.stopPropagation();date='${day}';render();edit(${tasks.indexOf(t)},true,date)">${esc(parts(t)[0])}</button>`;
   const anyAll = all.some((t) => t.start < 0);
   s +=
     '<div class="grid ' +
     (m ? "month" : "week") +
+    '" data-lo="' +
+    lo +
     '" style="--n:' +
     (hi - lo) +
     '">' +
@@ -434,7 +436,7 @@ function grid(d, m) {
       const limit = next
         ? pos(next.t.start) - pos(t.start)
         : 100 - pos(t.start);
-      s += `<button class="block ${dur < 40 ? "brief" : dur < 75 ? "shortBlock" : ""} ${done.has(key(t, day)) ? "finished" : ""}" title="${esc(t.name)} · ${time}" aria-label="${esc(t.name)} ${time}" onclick="event.stopPropagation();date='${day}';render();edit(${tasks.indexOf(t)},true,date)" style="--ink:${col(t, day)};top:${pos(t.start)}%;--compact:min(${limit}%,max(17px,${height}%));height:min(${limit}%,max(24px,${height}%));width:calc(${w}% - 5px);left:calc(${j * w}% + 2.5px)"><strong>${esc(title)}</strong>${dur >= 40 ? "<time>" + time + "</time>" : ""}${room ? "<small>" + esc(room) + "</small>" : ""}</button>`;
+      s += `<button class="block ${dur < 40 ? "brief" : dur < 75 ? "shortBlock" : ""} ${done.has(key(t, day)) ? "finished" : ""}" data-move="${t.id}" title="${esc(t.name)} · ${time}" aria-label="${esc(t.name)} ${time}" onclick="event.stopPropagation();date='${day}';render();edit(${tasks.indexOf(t)},true,date)" style="--ink:${col(t, day)};top:${pos(t.start)}%;--compact:min(${limit}%,max(17px,${height}%));height:min(${limit}%,max(24px,${height}%));width:calc(${w}% - 5px);left:calc(${j * w}% + 2.5px)"><strong>${esc(title)}</strong>${dur >= 40 ? "<time>" + time + "</time>" : ""}${room ? "<small>" + esc(room) + "</small>" : ""}</button>`;
     }
     if (day === now) {
       const n = new Date(),
@@ -446,6 +448,390 @@ function grid(d, m) {
   }
   return s + "</div>";
 }
+// Plan the whole change before writing anything. A move is relative to the
+// occurrence under the pointer, which can be years after the series start.
+function movePlan(t, from, to, start, series) {
+  const offset = (Date.parse(to) - Date.parse(from)) / 86400000;
+  const next = { ...t, start, end: start + (t.end - t.start) };
+  const flags = new Map();
+  const flag = (id, done, skip) => flags.set(id, { id, done, skip });
+  if (t.r && !series) {
+    next.id = crypto.randomUUID();
+    next.r = 0;
+    next.d = to;
+    delete next.until;
+    delete next.count;
+    delete next.custom;
+    flag(key(t, from), false, true);
+    if (done.has(key(t, from))) flag(key(next, to), true, false);
+  } else if (offset) {
+    let shift = (d) => plus(d, offset);
+    const codes = OrbitRepeat.codes;
+    const patterns = {
+      2: codes.slice(0, 5),
+      6: ["MO", "WE", "FR"],
+      7: ["TU", "TH"],
+      11: ["SA", "SU"],
+    };
+    const days = patterns[t.r] || t.custom?.days;
+    if (days && offset % 7) {
+      // A multi-week rule can only contain one group of active weekdays.
+      const interval = t.custom?.interval || 1;
+      const indices = days.map((code) => codes.indexOf(code) + offset);
+      if (
+        interval > 1 &&
+        new Set(indices.map((i) => Math.floor(i / 7))).size > 1
+      )
+        return null;
+      next.r = 12;
+      next.custom = {
+        unit: "week",
+        interval,
+        days: indices.map((i) => codes[((i % 7) + 7) % 7]),
+      };
+    }
+    const monthly =
+      [5, 9, 10].includes(t.r) || ["month", "year"].includes(t.custom?.unit);
+    if (monthly) {
+      // Moving February's occurrence must not introduce drift in longer months.
+      const monthIndex = (d) =>
+        Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+      const delta = monthIndex(to) - monthIndex(from);
+      const n = as(to).getDate();
+      if (t.custom?.pattern && t.custom.pattern !== "date") {
+        const last = plus(to, 1).slice(8) === "01";
+        if (t.custom.pattern === "last_day") {
+          next.custom = { ...t.custom, pattern: last ? "last_day" : "date" };
+        } else {
+          const pattern =
+            t.custom.pattern === "last" &&
+            plus(to, 7).slice(0, 7) !== to.slice(0, 7)
+              ? "last"
+              : OrbitRepeat.patterns[2 + Math.floor((n - 1) / 7)];
+          next.custom = {
+            ...t.custom,
+            pattern,
+            weekday: codes[(as(to).getDay() + 6) % 7],
+          };
+        }
+      }
+      shift = (d) => {
+        const first = as(d);
+        first.setMonth(first.getMonth() + delta, 1);
+        const end = new Date(
+          first.getFullYear(),
+          first.getMonth() + 1,
+          0,
+        ).getDate();
+        if (next.custom?.pattern && next.custom.pattern !== "date") {
+          const match = OrbitRepeat.take(iso(first), next.custom, 1)[0];
+          return match && match.slice(0, 7) === iso(first).slice(0, 7)
+            ? match
+            : null;
+        }
+        if (next.custom && n > end) return null;
+        return plus(iso(first), Math.min(n, end) - 1);
+      };
+      // An anchor on the 31st needs a month that actually has a 31st.
+      let anchor = t.d;
+      next.d = shift(anchor);
+      const step =
+        { 5: 1, 9: 3, 10: 12 }[t.r] ??
+        t.custom.interval * (t.custom.unit === "year" ? 12 : 1);
+      const byDate = !next.custom?.pattern || next.custom.pattern === "date";
+      while (
+        monthIndex(anchor) < monthIndex(from) &&
+        (!next.d || (byDate && as(next.d).getDate() !== n))
+      ) {
+        const a = as(anchor);
+        a.setMonth(a.getMonth() + step, 1);
+        anchor = iso(a);
+        next.d = shift(anchor);
+      }
+    } else {
+      next.d = shift(t.d);
+      // Older weekday presets may start before their first matching day.
+      if (days && next.r === 12)
+        next.d = OrbitRepeat.take(next.d, next.custom, 1)[0];
+    }
+    if (!next.d) return null;
+    if (next.count) next.until = OrbitRepeat.countEnd(next);
+    else if (next.until) next.until = plus(next.until, offset);
+    if (!valid(next) || !occurs(next, to)) return null;
+
+    // Clear old keys first, then transfer completion and skips. The ranges
+    // can overlap, e.g. moving a daily series one day ahead.
+    const states = [];
+    for (const f of records.values()) {
+      if (!f.id.startsWith(t.id + "@")) continue;
+      const old = f.id.slice(t.id.length + 1);
+      if (occurs(t, old)) {
+        if (f.done || f.skip) {
+          const dest = shift(old);
+          if (!dest || !occurs(next, dest)) return null;
+          states.push([key(next, dest), f.done, f.skip]);
+          flag(f.id, false, false);
+        }
+      } else if ((f.done || f.skip) && occurs(next, old))
+        flag(f.id, false, false);
+    }
+    if (new Set(states.map(([id]) => id)).size !== states.length) return null;
+    for (const state of states) flag(...state);
+  }
+  return valid(next) ? [next, ...flags.values()] : null;
+}
+
+function requestMove(t, from, to, start) {
+  if (from === to && start === t.start) return;
+  const one = movePlan(t, from, to, start, false);
+  const all = t.r ? movePlan(t, from, to, start, true) : null;
+  const states = () =>
+    Array.from(records.values()).filter((row) => row.id.startsWith(t.id + "@"));
+  const original = states();
+  function apply(plan) {
+    if (!plan) return;
+    const changed =
+      states().length !== original.length ||
+      original.some((row) => records.get(row.id) !== row);
+    if (changed || records.get(t.id) !== t || records.get(key(t, from))?.skip) {
+      modal.close();
+      refresh();
+      message.textContent =
+        "The task changed during the move. Please drag it again.";
+      return;
+    }
+    recordBatch(plan);
+    date = to;
+    modal.close();
+    refresh();
+  }
+  if (!t.r) return apply(one);
+  const label =
+    all && (all[0].custom ? OrbitRepeat.label(all[0].custom) : rules[all[0].r]);
+  popup(`<section class="moveSheet">
+    <h2>Move recurring task?</h2>
+    <strong>${esc(parts(t)[0])}</strong>
+    <p>${moveLabel(from, t.start, t)} → ${moveLabel(to, start, t)}</p>
+    <button id="moveOne" autofocus>This occurrence only<small>Keep the rest of the schedule as it is</small></button>
+    <button id="moveSeries" ${all ? "" : "disabled"}>Entire series<small>${all ? esc(label) + " · including past dates" : "This move doesn’t fit the repeat rule. Edit the series in task details."}</small></button>
+    <button onclick="modal.close()">Cancel</button>
+  </section>`);
+  $("#moveOne").onclick = () => apply(one);
+  $("#moveSeries").onclick = () => apply(all);
+}
+function moveLabel(d, start, t) {
+  const day = fmt(d, { weekday: "short", day: "numeric", month: "short" });
+  return (
+    day +
+    (start < 0
+      ? ""
+      : " · " + clock(start) + "–" + clock(start + t.end - t.start))
+  );
+}
+// Mouse users drag immediately. Touch users hold first so a swipe still scrolls.
+function enableCalendarDrag() {
+  let drag;
+  const area = $("#area");
+  if (area.dataset.dragReady) return;
+  area.dataset.dragReady = "true";
+  const hint = document.createElement("div");
+  hint.className = "moveHint";
+  const outline = document.createElement("div");
+  outline.className = "moveOutline";
+  function begin(e, point, touch) {
+    const source = e.target.closest(".grid [data-move]");
+    if (drag || !source || modal.open) return;
+    const t = records.get(source.dataset.move);
+    const parent = source.parentElement;
+    if (!t || t.deleted) return;
+    drag = {
+      source,
+      t,
+      from: parent.dataset.date,
+      grid: source.closest(".grid"),
+      x: point.clientX,
+      y: point.clientY,
+      touch,
+      pointer: point.pointerId,
+      offset: point.clientY - source.getBoundingClientRect().top,
+    };
+    if (touch) drag.timer = setTimeout(activate, 340);
+  }
+  function activate() {
+    if (!drag?.source.isConnected) return finish(false);
+    drag.active = true;
+    drag.source.classList.add("moving");
+    document.body.classList.add("draggingTask");
+    document.body.append(outline, hint);
+    preview();
+  }
+  function preview() {
+    const { x, y, t, grid, offset } = drag;
+    const cell = document.elementFromPoint(x, y)?.closest("[data-date]");
+    const target = cell && grid.contains(cell) ? cell : null;
+    drag.drop = null;
+    outline.hidden = hint.hidden = !target;
+    if (!target) return;
+    const box = target.getBoundingClientRect();
+    let top = box.top,
+      height = box.height,
+      start = t.start;
+    if (target.classList.contains("lane") && start >= 0) {
+      const lo = Number(grid.dataset.lo) * 60;
+      const span = Number(grid.style.getPropertyValue("--n")) * 60;
+      const duration = t.end - t.start;
+      const raw = lo + ((y - offset - box.top) * span) / box.height;
+      // Preserve odd start minutes on a horizontal move.
+      const snapped =
+        Math.abs(raw - t.start) < 7.5 ? t.start : Math.round(raw / 15) * 15;
+      start = Math.max(
+        lo,
+        Math.min(snapped, lo + span - duration, 1440 - duration),
+      );
+      top = box.top + ((start - lo) * box.height) / span;
+      height = Math.max(12, (duration * box.height) / span);
+    } else if (target.classList.contains("lane")) {
+      const allDay = grid.querySelector(
+        '.allday[data-date="' + target.dataset.date + '"]',
+      );
+      if (allDay) {
+        const rect = allDay.getBoundingClientRect();
+        top = rect.top;
+        height = rect.height;
+      }
+    }
+    const to = target.dataset.date;
+    drag.drop = { to, start };
+    Object.assign(outline.style, {
+      top: top + "px",
+      height: height + "px",
+      left: box.left + "px",
+      width: box.width + "px",
+    });
+    hint.textContent = moveLabel(to, start, t);
+    hint.style.left =
+      Math.max(
+        5,
+        Math.min(x - hint.offsetWidth / 2, innerWidth - hint.offsetWidth - 5),
+      ) + "px";
+    hint.style.top = (y < 80 ? y + 24 : y - (drag.touch ? 74 : 49)) + "px";
+  }
+  function scroll() {
+    if (!drag?.active) return;
+    const scroller = inWindow("(max-width:760px)") ? area : drag.grid;
+    const box = scroller.getBoundingClientRect();
+    const { x, y } = drag;
+    if (x >= box.left && x < box.right && y >= box.top && y < box.bottom) {
+      const old = scroller.scrollTop;
+      const edge = drag.grid.querySelector(".corner")?.offsetHeight || 0;
+      if (y < box.top + edge + 24) scroller.scrollTop -= 8;
+      else if (y > box.bottom - 36) scroller.scrollTop += 8;
+      if (scroller.scrollTop !== old) preview();
+    }
+    drag.frame = requestAnimationFrame(scroll);
+  }
+  function track(point) {
+    if (!drag.source.isConnected) return finish(false);
+    if (!drag.active) {
+      if (Math.hypot(point.clientX - drag.x, point.clientY - drag.y) < 6)
+        return;
+      if (drag.touch) return finish(false);
+      activate();
+    }
+    drag.x = point.clientX;
+    drag.y = point.clientY;
+    preview();
+    if (!drag.frame) drag.frame = requestAnimationFrame(scroll);
+  }
+  function finish(save) {
+    if (!drag) return;
+    const { timer, frame, source, t, from, active, drop } = drag;
+    drag = null;
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    if (!active) return;
+    source.classList.remove("moving");
+    document.body.classList.remove("draggingTask");
+    hint.remove();
+    outline.remove();
+    // Even after Escape the eventual release can dispatch a click.
+    suppressClick = true;
+    if (save && source.isConnected && drop)
+      requestMove(t, from, drop.to, drop.start);
+  }
+  let suppressClick = false;
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      suppressClick = false;
+    },
+    true,
+  );
+  area.addEventListener(
+    "click",
+    (e) => {
+      if (!suppressClick || !e.detail) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      suppressClick = false;
+    },
+    true,
+  );
+  area.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch" && e.button === 0 && e.isPrimary)
+      begin(e, e, false);
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (drag && !drag.touch && e.pointerId === drag.pointer) {
+      if (!(e.buttons & 1)) return finish(false);
+      track(e);
+    }
+  });
+  window.addEventListener("pointerup", (e) => {
+    if (drag && !drag.touch && e.pointerId === drag.pointer) {
+      if (drag.active) track(e);
+      finish(true);
+    }
+  });
+  window.addEventListener("pointercancel", (e) => {
+    if (drag && !drag.touch && e.pointerId === drag.pointer) finish(false);
+  });
+  area.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length > 1) return finish(false);
+      begin(e, e.touches[0], true);
+    },
+    { passive: true },
+  );
+  area.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!drag?.touch) return;
+      if (drag.active && e.cancelable) e.preventDefault();
+      track(e.touches[0]);
+    },
+    { passive: false },
+  );
+  area.addEventListener(
+    "touchend",
+    (e) => {
+      if (!drag?.touch) return;
+      if (drag.active && e.cancelable) e.preventDefault();
+      finish(true);
+    },
+    { passive: false },
+  );
+  area.addEventListener("touchcancel", () => finish(false));
+  area.addEventListener("contextmenu", (e) => {
+    if (drag?.touch) e.preventDefault();
+  });
+  window.addEventListener("blur", () => finish(false));
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && drag) finish(false);
+  });
+}
+
 const drafts = new Map();
 function render() {
   $("#area").className =
@@ -1676,13 +2062,18 @@ let records = new Map(),
 const statusButton = $("#status"),
   message = $("#message");
 function record(x) {
-  x.rev = stamp = Math.max(
-    Date.now() * 1024 + Math.floor(Math.random() * 1024),
-    stamp + 1,
-  );
-  records.set(x.id, x);
-  pending.set(x.id, x);
-  persist([x]);
+  recordBatch([x]);
+}
+function recordBatch(rows) {
+  for (const x of rows) {
+    x.rev = stamp = Math.max(
+      Date.now() * 1024 + Math.floor(Math.random() * 1024),
+      stamp + 1,
+    );
+    records.set(x.id, x);
+    pending.set(x.id, x);
+  }
+  persist(rows);
   statusButton.textContent = "Saving…";
   setTimeout(sync, 60);
 }
@@ -1790,6 +2181,7 @@ async function sync() {
   }
 }
 async function startPlanner() {
+  enableCalendarDrag();
   let url = new URL(location.href);
   mode = [0, 1, 2, 3].includes(Number(url.searchParams.get("mode") ?? 1))
     ? Number(url.searchParams.get("mode") ?? 1)
