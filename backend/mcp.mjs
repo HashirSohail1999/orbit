@@ -244,7 +244,7 @@ export async function serve(req, storage, env) {
           ? m.params.protocolVersion
           : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: "orbit", version: "0.5.2" },
+        serverInfo: { name: "orbit", version: "0.6.0" },
       });
     }
     if (m.method === "ping") return reply({});
@@ -273,7 +273,7 @@ export async function serve(req, storage, env) {
         content: [
           {
             type: "text",
-            text: /^(Check task fields|Concurrent edit|Task changed|Recurring task)/.test(
+            text: /^(Check task fields|Concurrent edit|Task changed|Recurring task|Description exceeds)/.test(
               e.message,
             )
               ? e.message

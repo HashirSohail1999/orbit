@@ -154,7 +154,12 @@ const list = await (
     JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
   )
 ).json();
-for (const name of ["update_task", "delete_task"]) {
+const notesTool = "edit_task_description";
+const schema = list.result.tools.find((t) => t.name === notesTool).inputSchema;
+assert.deepEqual(schema.required, ["id", "version", "scope", "action"]);
+assert.deepEqual(schema.properties.action.enum, ["replace", "append", "clear"]);
+assert.equal(schema.properties.text.maxLength, 10000);
+for (const name of ["update_task", notesTool, "delete_task"]) {
   assert.equal(
     list.result.tools.find((t) => t.name === name).annotations.destructiveHint,
     true,
@@ -258,6 +263,37 @@ const restored = await edit(cleared, { start: "11:00", end: "12:00" });
 assert.equal(restored.alert, 0);
 assert.equal((await invoke("create_task", { title: "Untimed", alert: 5 })).isError, true);
 console.log("Pass: timed defaults, reminder overrides, recurrence and rescheduling");
+const notes = async (t, action, text) =>
+  (await execute(notesTool, { ...target(t), action, text })).updated;
+const written = await notes(restored, "replace", "Bench press\n3 × 10");
+const appended = await notes(written, "append", "Increase weight next week");
+assert.equal(
+  appended.description,
+  "Bench press\n3 × 10\nIncrease weight next week",
+);
+assert.deepEqual(
+  (await read(date)).find((t) => t.id === restored.id),
+  appended,
+);
+for (const args of [
+  { ...target(written), action: "append", text: "Stale retry" },
+  { ...target(appended), action: "replace" },
+  { ...target(appended), action: "replace", text: "" },
+  { ...target(appended), action: "clear", text: "Unexpected" },
+  { ...target(appended), action: "append", text: "x", done: true },
+  { ...target(appended), action: "append", text: "x".repeat(10000) },
+]) {
+  assert.equal((await invoke(notesTool, args)).isError, true);
+}
+assert.deepEqual(
+  (await read(date)).find((t) => t.id === restored.id),
+  appended,
+);
+const empty = await notes(appended, "clear");
+assert.deepEqual(empty, { ...restored, version: empty.version });
+console.log(
+  "Pass: authenticated description editing, discovery, validation and stale retries",
+);
 const [before] = await read();
 const original = data.get("planner");
 data.set("planner", {
@@ -267,6 +303,10 @@ data.set("planner", {
   },
 });
 assert.equal((await invoke("delete_task", target(before))).isError, true);
+assert.equal(
+  (await invoke(notesTool, { ...target(before), action: "append", text: "Test" })).isError,
+  true,
+);
 assert.deepEqual((await read())[0], before);
 console.log(
   "Pass: update, move, completion, Inbox, invalid input, stale and concurrent writes, recurring instances, series and deletion",
