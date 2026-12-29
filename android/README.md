@@ -4,7 +4,7 @@ Deploy the Netlify site first. This is a separate application ID from the old Or
 
 ## Install the included build
 
-Use the [signed Android APK](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) or open downloads/Orbit-Personal.apk in the extracted project. If Android asks, allow installs for the browser or file manager only while installing. This is version 0.5.9-test (59), app ID app.orbit.portable. The APK launches the deployed web app and adds the native widgets and reminders.
+Use the [signed Android APK](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) or open downloads/Orbit-Personal.apk in the extracted project. If Android asks, allow installs for the browser or file manager only while installing. This is version 0.5.10-test (60), app ID app.orbit.portable. The APK launches the deployed web app and adds the native widgets and reminders.
 
 The test signing key is excluded from Git and the ZIP. A build from another key, including Android Studio or Actions debug builds, cannot update this APK in place. If there is a signature conflict, verify synchronization and back up your data before uninstalling. A reinstall removes local app data and requires reconnecting and adding widgets again.
 
@@ -43,14 +43,14 @@ A background job requests network sync about every 15 minutes. Android may defer
 
 ## Widgets
 
-Install 0.5.9 over the earlier personal build. Long-press the home screen and choose Widgets → Orbit Personal if you need to add the widget.
+Install 0.5.10 over the earlier personal build. Long-press the home screen and choose Widgets → Orbit Personal if you need to add the widget.
 
 - Tap **Day**, **Week** or **Month** to change views. Use the date arrows above the list to move by that period. Tap the date to return to today.
 - Tap a task in the agenda to bring up a bottom sheet over the home screen. Edit the title, description, date, time, category, priority or reminder and tap **Save**. When you change the description on a repeating task, choose **This task only**, **This and following tasks** or **Entire series**. Your choice covers all edits in that save. Save date changes separately to update future descriptions. To move one occurrence use **This date**. Use **⋮** to open Orbit for custom recurrence, colors or deletion.
 - The sheet reads the widget cache and queues saves locally for sync. Cancel discards field edits. The circle takes effect immediately, even if you cancel. If you have unsynced edits, keep the app installed and reconnect before editing the same task elsewhere.
 - Only the circle completes or reopens that occurrence. Completed items appear at the end of the list.
 - Open the gear to switch between agenda and calendar grid in Week and Month, change colored task backgrounds, check sync time or sync now. The optional grid is an image that opens the full planner. Use the agenda for individual task taps.
-- Tap **+** to add a task for the date shown on the widget. The standalone **Quick Add** widget starts on today. Both open a popup over the home screen. Enter a task in English or German and tap **Save**, or choose **Details** for the full form, including description, category, date or Inbox, start and end, custom repeats, priority, reminder and color. The popup uses the bundled web editor and your cached schedule. It can queue a task offline after the initial connection.
+- Tap **+** to add a task for the date shown on the widget. The standalone **Quick Add** widget starts on today. Both open Quick Add at the top of the home screen. The popup resizes above the keyboard. Scroll the schedule preview or Details form when space is tight. Enter a task in English or German and tap **Save**, or choose **Details** for the full form, including description, category, date or Inbox, start and end, custom repeats, priority, reminder and color. The popup uses the bundled web editor and your cached schedule. It can queue a task offline after the initial connection.
 
 Android requests periodic updates roughly every 30 minutes and may defer them. Use the gear and tap Sync now to refresh sooner. While the wrapper is open it checks approximately every 30 seconds. Updates depend on connectivity and a valid site session. Native widget actions are queued locally and can be retried after reconnecting. Widget display uses a snapshot of the last successful server response. Pending browser changes are separate until synced. Avoid making competing edits offline.
 

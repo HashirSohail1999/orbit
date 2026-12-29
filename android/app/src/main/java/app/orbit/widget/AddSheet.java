@@ -3,9 +3,12 @@ package app.orbit.widget;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.*;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -31,10 +34,18 @@ public final class AddSheet extends Activity {
     if (day == null) day = LocalDate.now().toString();
     page = new WebView(this);
     page.setBackgroundColor(Color.TRANSPARENT);
-    page.setOnApplyWindowInsetsListener((view, insets) -> {
-      view.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
-      return insets;
-    });
+    // Resize the WebView itself so fixed dialogs see the space above the keyboard.
+    // Older Android versions resize the window via adjustResize in the manifest.
+    FrameLayout container = new FrameLayout(this);
+    if (Build.VERSION.SDK_INT >= 30) {
+      getWindow().setDecorFitsSystemWindows(false);
+      container.setOnApplyWindowInsetsListener((view, insets) -> {
+        android.graphics.Insets safe = insets.getInsets(
+            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+        view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+        return WindowInsets.CONSUMED;
+      });
+    }
     WebSettings settings = page.getSettings();
     settings.setAllowFileAccess(false);
     settings.setAllowContentAccess(false);
@@ -83,7 +94,8 @@ public final class AddSheet extends Activity {
       }
     });
     page.addJavascriptInterface(new Editor(), "OrbitAdd");
-    setContentView(page);
+    container.addView(page, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+    setContentView(container);
     page.loadUrl(ROOT + "quick.html");
   }
 

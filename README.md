@@ -1,10 +1,10 @@
 # Orbit · personal planner
 
-[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-0.5.9-bcf684?style=for-the-badge&logo=android&logoColor=white)](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk)
+[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-0.5.10-bcf684?style=for-the-badge&logo=android&logoColor=white)](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk)
 
-**Orbit Personal 0.5.9-test · Android 8.0+** · [Direct APK download](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) · [SHA-256](downloads/Orbit-Personal.apk.sha256) · [Setup and widgets](android/README.md)
+**Orbit Personal 0.5.10-test · Android 8.0+** · [Direct APK download](https://github.com/HashirSohail1999/orbit/raw/refs/heads/main/downloads/Orbit-Personal.apk) · [SHA-256](downloads/Orbit-Personal.apk.sha256) · [Setup and widgets](android/README.md)
 
-Tap **+** on the widget to add a task over the home screen. Tap **Details** for the full form. Tap a task to edit it or its circle to complete it. When you change a repeating task’s description on the web or in the widget, you can now update just that task, that task and all following ones, or the entire linked series.
+Tap **+** on the widget to open Quick Add at the top of the home screen, above the keyboard. Tap **Details** for the full form. Tap a task to edit it or its circle to complete it. When you change a repeating task’s description on the web or in the widget, you can now update just that task, that task and all following ones, or the entire linked series.
 
 Open the download on your phone. Install Orbit Personal, connect to your own HTTPS planner and sign in there. This is a signed personal test build. The APK contains no account credentials. Android updates require the same signing certificate.
 

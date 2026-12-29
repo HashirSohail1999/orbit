@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Orbit · Add task</title>
   <link rel="stylesheet" href="/styles.css">
@@ -10,11 +10,51 @@
     html, body { background: transparent; color-scheme: normal; }
     dialog { color-scheme: dark; }
     #modal::backdrop { background: transparent; backdrop-filter: none; }
-    #modal:not(:has(.taskSheet)) { margin: auto auto 12px; width: min(460px, 96vw); padding: 18px; }
+    #modal {
+      --gap: 12px;
+      --pad: 18px;
+      --available: calc(100vh - 2 * var(--gap));
+      margin: var(--gap) auto auto;
+      max-height: var(--available);
+      width: min(460px, 96vw);
+      padding: var(--pad);
+      overscroll-behavior: contain;
+    }
+    #modal:has(.taskSheet) {
+      margin: var(--gap) auto auto;
+      max-height: var(--available);
+      border-radius: 18px;
+      border: 1px solid #32383d;
+      scroll-padding-bottom: 84px;
+    }
+    .taskSheet::before { display: none; }
+    /* Keep the input and actions in place as the preview grows. */
+    #modal form:not(.taskSheet) {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(var(--available) - 2 * var(--pad) - 2px);
+    }
+    #modal .writer { flex: none; }
+    #modal .completions { flex-wrap: nowrap; overflow-x: auto; flex: none; }
+    #modal .completions button { white-space: nowrap; }
+    #modal form > p { margin: 2px 0 6px; }
+    #modal form:has(#hint:not(:empty)) > p { display: none; }
+    #hint { min-height: 0; overflow: auto; margin: 0; }
     #modal h2 { margin: 0 0 12px; font-size: 18px; }
     #modal footer { display: flex; justify-content: flex-end; gap: 6px; }
     #modal footer button { min-height: 44px; }
     #modal #more { color: var(--g); margin-right: auto; order: -1; }
+    @media (max-height: 450px) {
+      #modal { --gap: 6px; --pad: 12px; }
+      #modal form > p { display: none; }
+      #modal h2, #modal .writer { margin: 0 0 8px; }
+      #modal footer { padding-top: 6px; }
+    }
+    @media (max-height: 280px) {
+      #modal { --gap: 3px; --pad: 6px; }
+      #modal form:not(.taskSheet) h2 { display: none; }
+      #modal .completions, #modal .writer { margin: 0; }
+    }
   </style>
 </head>
 <body data-widget="add">
