@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Orbit · Add task</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    html, body { background: transparent; color-scheme: normal; }
+    dialog { color-scheme: dark; }
+    #modal::backdrop { background: transparent; backdrop-filter: none; }
+    #modal:not(:has(.taskSheet)) { margin: auto auto 12px; width: min(460px, 96vw); padding: 18px; }
+    #modal h2 { margin: 0 0 12px; font-size: 18px; }
+    #modal footer { display: flex; justify-content: flex-end; gap: 6px; }
+    #modal footer button { min-height: 44px; }
+    #modal #more { color: var(--g); margin-right: auto; order: -1; }
+  </style>
+</head>
+<body data-widget="add">
+  <dialog id="modal"></dialog>
+  <script src="/recurrence.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

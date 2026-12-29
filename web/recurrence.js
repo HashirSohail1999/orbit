@@ -130,6 +130,42 @@ globalThis.OrbitRepeat = (() => {
     const a = take(t.d, t.custom, t.count);
     return a.length === t.count ? a.at(-1) : null;
   }
+  // Keep the old ID for history. A new series starts at the selected occurrence.
+  // Both parts are ordinary Orbit records, including on older offline clients.
+  function following(t, date, fields, records, id) {
+    if (date === t.d) return [{ ...t, ...fields }];
+    const before = { ...t, until: iso(new Date(Date.parse(date) - ms)) };
+    const after = { ...t, ...fields, d: date, id };
+    const rows = [after, before];
+    if (t.count) {
+      // Skips still consume a scheduled occurrence.
+      const scheduled = take(t.d, t.custom, t.count);
+      before.count = scheduled.indexOf(date);
+      before.until = scheduled[before.count - 1];
+      after.count = t.count - before.count;
+    }
+    // A series on the 31st may be edited on Feb 28. Anchor it to the
+    // nearest full-length month and suppress the overlapping dates.
+    const months = { 5: 1, 9: 3, 10: 12 }[t.r];
+    if (months && date.slice(8) !== t.d.slice(8)) {
+      const anchor = new Date(date);
+      do {
+        anchor.setUTCMonth(anchor.getUTCMonth() - months, 1);
+        const end = new Date(anchor);
+        end.setUTCMonth(end.getUTCMonth() + 1, 0);
+        anchor.setUTCDate(Math.min(Number(t.d.slice(8)), end.getUTCDate()));
+        after.d = iso(anchor);
+        rows.push({ id: id + "@" + after.d, done: false, skip: true });
+      } while (after.d > t.d && after.d.slice(8) !== t.d.slice(8));
+    }
+    for (const flag of records) {
+      if (!flag.id.startsWith(t.id + "@") || !(flag.done || flag.skip)) continue;
+      const day = flag.id.slice(t.id.length + 1);
+      if (day >= date && (!t.until || day <= t.until))
+        rows.push({ ...flag, id: id + "@" + day });
+    }
+    return rows;
+  }
   function valid(t) {
     if (t.r !== 12) return t.custom === undefined && t.count === undefined;
     return (
@@ -165,6 +201,7 @@ globalThis.OrbitRepeat = (() => {
     matches,
     take,
     countEnd,
+    following,
     label,
   };
 })();

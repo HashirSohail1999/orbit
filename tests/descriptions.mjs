@@ -14,7 +14,8 @@ const [created] = (
   })
 ).created;
 assert.equal(created.description, description);
-const get = async (date) => (await run(store, "get_tasks", date ? { date } : {})).tasks[0];
+const get = async (date) =>
+  (await run(store, "get_tasks", date ? { date } : {})).tasks[0];
 const update = async ({ id, version }, scope, changes) =>
   (await run(store, "update_task", { id, version, scope, changes })).updated;
 const edited = await update(created, "series", { description: "All weeks" });
@@ -112,4 +113,80 @@ await assert.rejects(notes(full, "single", "replace", "x".repeat(10001)));
 assert.deepEqual(await get(), full);
 console.log(
   "Pass: append, replace, clear, no-op, scoped notes, Inbox and length limits",
+);
+
+const forwardStore = createStore();
+const planned = async (date) =>
+  (await run(forwardStore, "get_tasks", { date })).tasks;
+const changeFuture = async ({ id, version }, text) =>
+  (
+    await run(forwardStore, "edit_task_description", {
+      id,
+      version,
+      scope: "following",
+      action: "replace",
+      text,
+    })
+  ).updated;
+const [routine] = (
+  await run(forwardStore, "create_task", {
+    title: "Strength",
+    date: "2026-12-21",
+    start: "06:00",
+    end: "07:30",
+    alert: 15,
+    color: "aqua",
+    description: "Old",
+    repeat: "custom",
+    custom: { unit: "week", interval: 2, days: ["MO", "WE"] },
+    count: 6,
+  })
+).created;
+const ref = ({ id, version }) => ({ id, version, scope: "single" });
+const [selected] = await planned("2027-01-04");
+const finished = (
+  await run(forwardStore, "update_task", {
+    ...ref(selected),
+    changes: { done: true },
+  })
+).updated;
+await run(forwardStore, "delete_task", ref((await planned("2027-01-06"))[0]));
+const future = await changeFuture(finished, "New\n3 × 10");
+assert.notEqual(future.id, routine.id);
+assert.equal(future.done, true);
+assert.equal(future.count, 4);
+assert.equal(future.until, routine.until);
+assert.equal(future.alert, 15);
+assert.equal(future.color, "aqua");
+assert.deepEqual(
+  (await planned("2026-12-23")).map((t) => [t.description, t.count]),
+  [["Old", 2]],
+);
+assert.deepEqual(await planned("2027-01-04"), [future]);
+assert.deepEqual(await planned("2027-01-06"), []);
+assert.equal((await planned("2027-01-20"))[0].description, "New\n3 × 10");
+assert.deepEqual(await planned("2027-02-01"), []);
+await assert.rejects(changeFuture(finished, "Stale"));
+assert.equal((await changeFuture(future, "Next")).id, future.id);
+const [monthly] = (
+  await run(forwardStore, "create_task", {
+    title: "Month end",
+    date: "2028-01-31",
+    repeat: "monthly",
+    description: "Before",
+  })
+).created;
+const feb = await changeFuture((await planned("2028-02-29"))[0], "After");
+assert.deepEqual(
+  (await planned(monthly.date)).map((t) => t.description),
+  ["Before"],
+);
+assert.deepEqual(await planned("2028-02-29"), [feb]);
+assert.deepEqual(await planned("2028-03-29"), []);
+assert.deepEqual(
+  (await planned("2028-03-31")).map((t) => t.description),
+  ["After"],
+);
+console.log(
+  "Pass: following notes, past history, cut date, skips, completion, counts and leap-day clamping",
 );

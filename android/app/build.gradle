@@ -2,6 +2,15 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'app.orbit.widget'
  compileSdk 35
- defaultConfig { applicationId 'app.orbit.portable'; minSdk 26; targetSdk 35; versionCode 58; versionName "0.5.8-test" }
+ defaultConfig { applicationId 'app.orbit.portable'; minSdk 26; targetSdk 35; versionCode 59; versionName "0.5.9-test" }
  compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
 }
+
+// Use exactly the web planner's parser, form and custom recurrence controls offline.
+def editorAssets = tasks.register("bundleOrbitEditor", Sync) {
+    from(rootProject.file("../web")) {
+        include "app.js", "recurrence.js", "styles.css", "fonts/Inter.woff2", "fonts/Inter-OFL.txt"
+    }
+    into(layout.buildDirectory.dir("generated/orbitEditor"))
+}
+android.sourceSets.main.assets.srcDir(editorAssets)

@@ -9,7 +9,11 @@
 
 ## Task descriptions
 
-Tap a task to read or edit its multiline description. Choose **This date** for a single workout or **Entire series** for all linked dates. Expand the date and category area to change the schedule, priority, reminder or color. Save to sync. The circle beside a task changes completion independently.
+Tap a task to read or edit its multiline description. When you save a changed description on a recurring task, choose **This task only** to create a separate task, **This and following tasks** to keep earlier dates unchanged, or **Entire series** for all linked dates. This choice applies to all edits in the save. Change the date or repeat rule separately for a forward edit. Previously detached tasks remain independent.
+
+A forward edit splits the recurrence into two linked sets of dates with independent IDs. The earlier series ends before the selected date. The new series keeps the original cadence, remaining count, end date and applicable completion and skip flags. Short months may require an earlier hidden anchor to keep the original day of the month. Editing from the first date keeps the existing ID.
+
+Expand the date and category area to change the schedule, priority, reminder or color. Save to sync. The circle beside a task changes completion independently.
 
 Descriptions are optional plain text up to 10,000 UTF-16 code units. They travel with the task in sync, local caches, JSON exports and Orbit Planner tool results. Older records open with an empty description. To clear a description, delete its text and save.
 

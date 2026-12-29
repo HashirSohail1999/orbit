@@ -243,8 +243,8 @@ public class Board extends AppWidgetProvider {
       v.setOnClickPendingIntent(controls[n],PendingIntent.getBroadcast(c,id*10+n,it,flags));
     }
     for(int target:new int[]{R.id.home,R.id.add,R.id.grid}){
-      Intent open=new Intent(c,Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP)
-          .putExtra("mode",mode).putExtra("date",d.toString()).putExtra("add",target==R.id.add);
+      Intent open=new Intent(c,target==R.id.add ? AddSheet.class : Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP)
+          .putExtra("mode",mode).putExtra("date",d.toString());
       v.setOnClickPendingIntent(target,PendingIntent.getActivity(c,id*10+(target==R.id.add?7:8),open,flags));
     }
     if(chart){

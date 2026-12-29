@@ -2788,7 +2788,7 @@ dialog::backdrop {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-#modal:has(.moveSheet) {
+dialog:has(.moveSheet) {
   width: min(406px, 94vw);
 }
 .moveSheet h2 {

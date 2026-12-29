@@ -445,13 +445,38 @@ public final class TaskSheet extends Activity {
 
   private void save() {
     readFields();
+    if (edit.recurring && !edit.description.equals(original.optString("description"))) {
+      AlertDialog.Builder prompt = new AlertDialog.Builder(this)
+          .setTitle("Apply changes to…")
+          .setNegativeButton("Cancel", null);
+      if (edit.date.equals(edit.occurrence)) {
+        prompt.setItems(new String[] {
+            "This task only",
+            "This and following tasks · " + Board.fmt(edit.occurrence, "d MMM yyyy") + " onward",
+            "Entire series · including earlier dates"
+        }, (dialog, choice) -> persist(choice == 2, choice == 1));
+      } else {
+        prompt.setMessage("You also moved the task. Save the description separately to update other dates.")
+            .setPositiveButton("This task only", (dialog, which) -> persist(false, false));
+      }
+      prompt.show();
+      return;
+    }
+    persist(edit.series, false);
+  }
+
+  private void persist(boolean seriesChoice, boolean following) {
+    boolean prior = edit.series;
+    edit.series = seriesChoice;
     try {
-      if (edit.save(new Store(this))) refreshWidget();
+      if (edit.save(new Store(this), following)) refreshWidget();
       finish();
     } catch (IllegalArgumentException e) {
       toast(e.getMessage());
     } catch (JSONException e) {
       toast("Couldn't save this task. Refresh the widget and try again.");
+    } finally {
+      edit.series = prior;
     }
   }
 

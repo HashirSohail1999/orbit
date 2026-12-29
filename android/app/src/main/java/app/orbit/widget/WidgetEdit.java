@@ -56,6 +56,10 @@ final class WidgetEdit {
   }
 
   boolean save(Store db) throws JSONException {
+    return save(db, false);
+  }
+
+  boolean save(Store db, boolean following) throws JSONException {
     name = name.trim();
     if (name.isEmpty() || name.length() > 500)
       throw new IllegalArgumentException("Enter a task title.");
@@ -87,6 +91,14 @@ final class WidgetEdit {
         .put("start", start)
         .put("end", end)
         .put("alert", start < 0 ? -1 : reminder);
+    if (following) {
+      if (!recurring || !date.equals(occurrence))
+        throw new IllegalArgumentException("Save date changes separately.");
+      for (JSONObject row : SeriesSplit.following(original, item, occurrence, db.flags.values()))
+        queue(db, editor, row);
+      editor.apply();
+      return true;
+    }
     if (!recurring || !series) item.put("d", date.toString());
     if (recurring && !series) {
       // Exactly one exception. Keep the original schedule and all other dates intact.

@@ -127,6 +127,10 @@ public class Alerts extends BroadcastReceiver {
     if (!RING.equals(i.getAction())) {
       Pull.register(c);
       Board.refresh(c);
+      if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) {
+        android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(c);
+        new Quick().onUpdate(c, m, m.getAppWidgetIds(new ComponentName(c, Quick.class)));
+      }
     }
   }
 

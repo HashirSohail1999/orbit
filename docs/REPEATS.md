@@ -25,7 +25,7 @@ Use a matching first date. For example, a 10-session routine on Mondays and Wedn
 {"title":"Training","date":"2026-12-21","start":"12:00","end":"13:00","repeat":"custom","custom":{"unit":"week","interval":2,"days":["MO","WE"]},"count":10}
 ~~~
 
-Last Friday uses {"unit":"month","interval":1,"pattern":"last","weekday":"FR"}. The stored rule uses r=12. The end date for count is calculated automatically. Use either count or until. To remove an end condition use until set to an empty string. Change a rule with scope series. This version supports single exceptions and entire series. It does not implement splitting a series from a future date or arbitrary iCalendar rule strings.
+Last Friday uses {"unit":"month","interval":1,"pattern":"last","weekday":"FR"}. The stored rule uses r=12. The end date for count is calculated automatically. Use either count or until. To remove an end condition use until set to an empty string. Change a rule with scope series. For description changes choose this task, this and following tasks, or the entire series. Changing the recurrence rule still applies to the series. Arbitrary iCalendar rule strings are unsupported.
 
 The old Android widget does not understand custom rules. Update the native app before using these on the widget. No APK is included.
 
@@ -39,4 +39,4 @@ create_task and create_tasks accept repeat and until. Start on a matching date. 
 
 Read the dates first. Group only known copies of a single source event. Preview consolidate_tasks with apply false, exact sources of id and version, repeat and until. Use the last copied date for until to preserve coverage or an empty string for indefinite repetition. A successful preview makes no changes. On apply true, the first task becomes the series and the remaining supplied copies receive deletion markers in one conditional write. Unlisted tasks are left alone. Check for conflicts outside the supplied set before extending a series. Only 2–100 matching consecutive dated singles are supported per call. Edited versions, missing dates, mismatched fields, existing series and tasks with completion or skip records require separate review. Do not reimport one-off events.
 
-Update all clients before using new patterns. The previous native widget cannot read rule IDs 8–11 and can show an empty schedule. It also ignores end dates. The updated widget source is included for a later Android build. No APK is included.
+Update all clients before using new patterns. The previous native widget cannot read rule IDs 8–11 and can show an empty schedule. It also ignores end dates. Install the current APK from the project README to update the widget.

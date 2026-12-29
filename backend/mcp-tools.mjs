@@ -189,10 +189,16 @@ export const tools = [
   ],
   [
     "edit_task_description",
-    "Edit only an Orbit task's description or notes. Read get_tasks first. Replace, append a new line, or clear. Changing one recurring occurrence detaches it. Use series only when requested for all occurrences.",
+    "Edit only an Orbit task's description or notes. Read get_tasks first. Replace, append a new line, or clear. For a repeating task, distinguish one occurrence, this and following, or the entire series.",
     obj(
       {
         ...target,
+        scope: {
+          ...str,
+          enum: ["single", "following", "series"],
+          description:
+            "Use single for this task only, following for this and all later linked occurrences, or series for every linked date including earlier ones. Confirm the scope if unclear.",
+        },
         action: { ...str, enum: ["replace", "append", "clear"] },
         text: {
           ...str,
@@ -476,6 +482,8 @@ export async function run(store, name, a) {
       show({ ...t, state }, d).version !== a.version
     )
       throw Error("Task changed or unavailable. Read tasks again.");
+    const following = a.scope === "following";
+    check(!following || (name === "edit_task_description" && !!t.r));
     const series = a.scope === "series",
       detach = !!t.r && !series;
     check(!series || !!t.r);
@@ -511,6 +519,13 @@ export async function run(store, name, a) {
     check(Object.keys(c).length > 0);
     if (Object.keys(c).length === 1 && c.description === (t.description ?? ""))
       return { updated: show({ ...t, state }, d) };
+    if (following) {
+      const [saved] = OrbitRepeat.following(t, d, c, rows, randomUUID()).map(put);
+      await commit();
+      return {
+        updated: show({ ...saved, state: records.get(saved.id + "@" + d) }, d),
+      };
+    }
     if (series && (c.date !== undefined || c.done !== undefined))
       throw Error(
         "Recurring task series edits cannot change date or completion. Select a single occurrence.",

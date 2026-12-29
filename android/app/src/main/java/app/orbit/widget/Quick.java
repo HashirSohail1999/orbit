@@ -13,8 +13,7 @@ public class Quick extends AppWidgetProvider {
         PendingIntent.getActivity(
             c,
             -1,
-            new Intent(c, Main.class)
-                .putExtra("add", true)
+            new Intent(c, AddSheet.class)
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     m.updateAppWidget(ids, v);

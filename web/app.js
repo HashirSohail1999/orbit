@@ -129,7 +129,7 @@ if (typeof matchMedia === "function") {
   for (const query of ["(max-width:1179px)", "(max-width:760px)"])
     matchMedia(query).addEventListener?.("change", () => {
       overlay = false;
-      if (tasks) render();
+      if (tasks && !widgetAdd) render();
     });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && overlay && !modal.open) {
@@ -1885,6 +1885,32 @@ function taskSheet(t, existing) {
   </form>`;
 }
 
+function askDescriptionScope(t, d, choices, onChoose) {
+  const prompt = document.createElement("dialog");
+  prompt.setAttribute("aria-labelledby", "scopeTitle");
+  const label = fmt(d, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const buttons = {
+    single: ["This task only", "Only " + label],
+    following: ["This and following tasks", "From " + label + " onward"],
+    series: ["Entire series", "Include earlier dates too"],
+  };
+  prompt.innerHTML = `<section class="moveSheet">
+    <h2 id="scopeTitle">Apply changes to…</h2>
+    <strong>${esc(parts(t)[0])}</strong>
+    <p>${choices.length === 1 ? "To choose other dates, save the description separately from schedule changes." : "This applies to the description and any other edits."}</p>
+    ${choices.map(k => `<button id="scope-${k}" type="button">${buttons[k][0]}<small>${buttons[k][1]}</small></button>`).join("")}
+    <button type="button">Cancel</button></section>`;
+  document.body.append(prompt);
+  prompt.addEventListener("close", () => prompt.remove(), { once: true });
+  prompt.onclick = e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    prompt.close();
+    if (b.id) onChoose(b.id.slice(6));
+  };
+  prompt.showModal();
+}
+
 function edit(
   i = null,
   detail = false,
@@ -1940,7 +1966,7 @@ function edit(
   setupSchedule();
   const hit = key(t, d);
   const recurring = existing && t.r !== 0;
-  let single = false;
+  let single = false, initialSchedule;
   function scope(one) {
     single = one;
     $("#one").setAttribute("aria-pressed", String(one));
@@ -1950,6 +1976,7 @@ function edit(
     $("#repeat").selectedIndex = one ? 0 : t.r;
     $("#endHow").value = t.count ? "after" : t.until ? "on" : "never";
     $("#repeat").onchange();
+    initialSchedule = JSON.stringify(readSchedule());
     $("#del").textContent = one ? "Skip date" : "Delete series";
     updateLabels();
   }
@@ -2032,25 +2059,55 @@ function edit(
       $("#err").scrollIntoView({ block: "center" });
       return;
     }
-    if (single) {
-      // Saving an untouched occurrence must not remove it from the series.
-      const original = {
-        ...t,
-        d,
-        r: 0,
-        until: "",
-        color: t.color || "auto",
-        description: t.description ?? "",
-        alert: t.start < 0 ? -1 : (t.alert ?? 0),
-      };
-      if (Object.keys(a).every((k) => original[k] === a[k]))
-        return modal.close();
-      const completed = done.has(hit);
-      record({ id: hit, skip: true, done: false });
-      a.id = crypto.randomUUID();
-      if (completed) record({ id: key(a, a.d), done: true, skip: false });
+    if (recurring && a.description !== (t.description ?? "").replace(/\r\n?/g, "\n")) {
+      const sameSchedule = JSON.stringify(readSchedule()) === initialSchedule;
+      const choices = sameSchedule ? ["single", "following", "series"] :
+        [single ? "single" : "series"];
+      askDescriptionScope(t, d, choices, choice => {
+        if (records.get(t.id) !== t || records.get(hit)?.skip) {
+          $("#err").textContent = "Task changed. Reopen it before saving.";
+          return;
+        }
+        if (!sameSchedule) return saveCurrent();
+        const { name, description, start, end, tag, color, p, alert } = a;
+        const fields = { name, description, start, end, tag, color, p, alert };
+        let rows;
+        if (choice === "single") {
+          const copy = { ...fields, d, r: 0, id: crypto.randomUUID() };
+          rows = [copy, { id: hit, done: false, skip: true }];
+          if (done.has(hit)) rows.push({ id: key(copy, d), done: true, skip: false });
+        } else if (choice === "following") {
+          rows = OrbitRepeat.following(t, d, fields, records.values(), crypto.randomUUID());
+        } else rows = [{ ...t, ...fields }];
+        recordBatch(rows);
+        date = d;
+        modal.close();
+        refresh();
+      });
+      return;
     }
-    saveTask(a, single ? null : i, recurring && !single ? d : null);
+    saveCurrent();
+    function saveCurrent() {
+      if (single) {
+        // Saving an untouched occurrence must not remove it from the series.
+        const original = {
+          ...t,
+          d,
+          r: 0,
+          until: "",
+          color: t.color || "auto",
+          description: t.description ?? "",
+          alert: t.start < 0 ? -1 : (t.alert ?? 0),
+        };
+        if (Object.keys(a).every((k) => original[k] === a[k]))
+          return modal.close();
+        const completed = done.has(hit);
+        record({ id: hit, skip: true, done: false });
+        a.id = crypto.randomUUID();
+        if (completed) record({ id: key(a, a.d), done: true, skip: false });
+      }
+      saveTask(a, single ? null : i, recurring && !single ? d : null);
+    }
   };
 }
 let records = new Map(),
@@ -2097,6 +2154,15 @@ function refresh() {
   render();
 }
 function saveTask(a, i, keepDate = null) {
+  if (widgetAdd) {
+    const task = { ...a, id: crypto.randomUUID(), rev: Date.now() * 1024 };
+    if (!valid(task) || !OrbitAdd.create(JSON.stringify(task))) {
+      $("#err").textContent = "Couldn’t save. Check the task details and try again.";
+      return;
+    }
+    modal.close();
+    return;
+  }
   let t = {
     ...a,
     id: i === null ? (a.id ?? crypto.randomUUID()) : tasks[i].id,
@@ -2404,7 +2470,27 @@ function lock(info = "") {
   $("#authError").textContent = info;
   $("#secret").focus();
 }
+let widgetAdd = false;
 async function boot() {
+  if (typeof OrbitAdd !== "undefined" && document.body.dataset.widget === "add") {
+    widgetAdd = true;
+    mode = 0;
+    date = OrbitAdd.day();
+    for (const row of JSON.parse(OrbitAdd.schedule())) records.set(row.id, row);
+    tasks = [...records.values()].filter(x => !x.id.includes("@") && !x.deleted);
+    done = new Set([...records.values()].filter(x => x.done).map(x => x.id));
+    modal.addEventListener("close", () => OrbitAdd.dismiss());
+    modal.addEventListener("click", event => {
+      if (event.target !== modal) return;
+      const box = modal.getBoundingClientRect();
+      if (event.clientY < box.top || event.clientY > box.bottom ||
+          event.clientX < box.left || event.clientX > box.right) modal.close();
+    });
+    edit();
+    $("#name").placeholder = "Task name, date, time…";
+    $("#modal h2").textContent = "Quick add · " + short(date);
+    return;
+  }
   $("#gate").hidden = true;
   $("main").inert = true;
   if (location.hostname === "127.0.0.1")

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="58" android:versionName="0.5.8-test">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="59" android:versionName="0.5.9-test">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -9,6 +9,10 @@
  <application android:label="Orbit Personal" android:usesCleartextTraffic="false" android:theme="@style/Orbit" android:icon="@drawable/icon" android:allowBackup="false" android:supportsRtl="true">
  <activity android:name=".WidgetSettings" android:theme="@android:style/Theme.Material.Dialog"
      android:exported="false" android:taskAffinity="" android:excludeFromRecents="true"/>
+ <activity android:name=".AddSheet" android:theme="@style/AddPopup"
+     android:exported="false" android:taskAffinity="" android:excludeFromRecents="true"
+     android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize"
+     android:windowSoftInputMode="adjustResize|stateAlwaysVisible"/>
  <activity android:name=".TaskSheet" android:theme="@style/TaskPopup"
      android:exported="false" android:taskAffinity="" android:excludeFromRecents="true"
      android:windowSoftInputMode="adjustResize|stateAlwaysHidden"/>
